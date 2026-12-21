@@ -6,6 +6,8 @@
 	<string>ja</string>
 	<key>CFBundleExecutable</key>
 	<string>WakeKeeper</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.dai10512.WakeKeeper</string>
 	<key>CFBundleName</key>

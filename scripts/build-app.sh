@@ -13,9 +13,10 @@ bin=$(swift build -c release --show-bin-path)/WakeKeeperApp
 
 app=build/WakeKeeper.app
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$bin" "$app/Contents/MacOS/WakeKeeper"
 cp scripts/Info.plist "$app/Contents/Info.plist"
+cp assets/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"   # 作り直しは swift scripts/make-icon.swift
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 print "作成: $root/$app"

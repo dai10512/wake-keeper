@@ -1,7 +1,12 @@
+<img src="assets/icon-1024.png" width="128" alt="WakeKeeper のアイコン">
+
 # WakeKeeper
 
-Mac を眠らせないための、メニューバーのアプリ（個人用）。
-TetherKeeper とは別のアプリで、ネットの接続には触らない。
+Mac を眠らせないための、メニューバーのアプリ。フタを閉じても起こしておける。
+ネットの接続には触らない。
+
+- 動く環境：macOS 14 以降
+- 配布：ソースだけ（自分でビルドして使う。下の「作り方」）
 
 ## できること
 
@@ -34,8 +39,17 @@ TetherKeeper とは別のアプリで、ネットの接続には触らない。
 
 ## 作り方
 
+Xcode（か Command Line Tools）の Swift が要る。
+
 ```sh
 swift test
-scripts/build-app.sh --install
+scripts/build-app.sh --install   # ~/Applications/ に置く（ad-hoc 署名）
 open ~/Applications/WakeKeeper.app
 ```
+
+- 自分でビルドしたアプリは、その Mac でそのまま開ける
+- アイコンの作り直し：`swift scripts/make-icon.swift`
+
+## ライセンス
+
+[MIT](LICENSE)。無保証。電源まわりの設定（`pmset`・sudoers）を変えるので、中身を読んでから使ってください。
