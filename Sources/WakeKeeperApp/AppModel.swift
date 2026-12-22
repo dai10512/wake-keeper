@@ -161,6 +161,19 @@ final class AppModel {
         }
     }
 
+    /// Claude Code のフック（wake-guard）に、フタを閉じた時刻を渡す。
+    /// フックは道具を使うときしか動かないので、閉じた時刻はアプリが見たほうが早く正確。
+    private func shareLidWithClaudeGuard(now: Date) {
+        let closed = lidClosedSince
+        GuardStore.standard().update { s in
+            if let closed {
+                ClaudeGuard.observeLid(&s, closed: true, seenClosedAt: closed)
+            } else if s.lidClosedSince != nil {
+                ClaudeGuard.observeLid(&s, closed: false, seenClosedAt: now)
+            }
+        }
+    }
+
     private func tick() {
         guard isOn else { return }
         let now = Date()
@@ -169,6 +182,7 @@ final class AppModel {
         } else {
             lidClosedSince = nil
         }
+        shareLidWithClaudeGuard(now: now)
         let state = WakeState(isOn: isOn, endAt: endAt, keepWithLidClosed: keepWithLidClosed,
                               lidClosedSince: lidClosedSince,
                               lidTimeout: TimeInterval(lidMinutes * 60))
