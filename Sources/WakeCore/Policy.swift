@@ -32,6 +32,14 @@ public enum WakeDecision: Equatable, Sendable {
     case stopAndSleepByLid
 }
 
+/// 起動したときに、前回の「入」を続けるか
+public enum ResumeDecision: Equatable, Sendable {
+    /// 「切」で始める
+    case off
+    /// 「入」で始める。endAt が nil なら「ずっと」
+    case on(endAt: Date?)
+}
+
 public enum WakePolicy {
     /// 今どうするかを決める。副作用はない。
     public static func decide(_ s: WakeState, now: Date) -> WakeDecision {
@@ -46,6 +54,14 @@ public enum WakePolicy {
             return s.lidClosedSince != nil ? .stopAndSleepByLid : .stopByTimer
         }
         return .keep
+    }
+
+    /// アプリを起動したとき、前回の「入」を続けるかを決める。
+    /// 期限が過ぎていたら続けない。
+    public static func resume(wasOn: Bool, endAt: Date?, now: Date) -> ResumeDecision {
+        guard wasOn else { return .off }
+        if let endAt, now >= endAt { return .off }
+        return .on(endAt: endAt)
     }
 
     /// フタを閉じてから切るまでの分数として使える値に丸める（1分〜24時間）。

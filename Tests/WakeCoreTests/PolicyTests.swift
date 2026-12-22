@@ -40,6 +40,19 @@ final class PolicyTests: XCTestCase {
         XCTAssertEqual(WakePolicy.decide(s, now: t0 + 9999), .keep)
     }
 
+    func test起動時_前回が切なら切() {
+        XCTAssertEqual(WakePolicy.resume(wasOn: false, endAt: nil, now: t0), .off)
+    }
+
+    func test起動時_ずっとなら続ける() {
+        XCTAssertEqual(WakePolicy.resume(wasOn: true, endAt: nil, now: t0), .on(endAt: nil))
+    }
+
+    func test起動時_期限の前なら同じ期限で続け_過ぎていれば切() {
+        XCTAssertEqual(WakePolicy.resume(wasOn: true, endAt: t0 + 60, now: t0), .on(endAt: t0 + 60))
+        XCTAssertEqual(WakePolicy.resume(wasOn: true, endAt: t0, now: t0), .off)
+    }
+
     func test分数を丸める() {
         XCTAssertEqual(WakePolicy.clampLidMinutes(0), 1)
         XCTAssertEqual(WakePolicy.clampLidMinutes(45), 45)
