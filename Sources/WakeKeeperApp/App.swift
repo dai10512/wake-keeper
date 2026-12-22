@@ -10,13 +10,27 @@ struct WakeKeeperApp: App {
         MenuBarExtra {
             MenuView(model: model)
         } label: {
-            Image(systemName: model.isOn ? "cup.and.saucer.fill" : "cup.and.saucer")
+            Image(nsImage: Self.icon(isOn: model.isOn, lidActive: model.lidActive))
                 .accessibilityLabel("WakeKeeper: \(model.statusText)")
         }
 
         Settings {
             SettingsView(model: model)
         }
+    }
+
+    /// メニューバーのアイコン。
+    /// 切：白黒の線、入：白黒の塗り、フタを閉じても眠らない設定が入っている：オレンジの塗り。
+    static func icon(isOn: Bool, lidActive: Bool) -> NSImage {
+        let name = isOn ? "cup.and.saucer.fill" : "cup.and.saucer"
+        let base = NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage()
+        guard lidActive else {
+            base.isTemplate = true
+            return base
+        }
+        let colored = base.withSymbolConfiguration(.init(paletteColors: [.systemOrange])) ?? base
+        colored.isTemplate = false
+        return colored
     }
 }
 
@@ -25,7 +39,11 @@ struct MenuView: View {
 
     var body: some View {
         Text(model.statusText)
-        if let lid = model.lidText { Text(lid) }
+        if let lid = model.lidText {
+            Text(lid)
+        } else if model.lidActive {
+            Text("フタを閉じても眠りません（閉じて\(Self.label(model.lidMinutes))まで）")
+        }
         if let message = model.message { Text("⚠️ \(message)") }
         Divider()
 

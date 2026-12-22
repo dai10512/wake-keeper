@@ -13,6 +13,8 @@ final class AppModel {
     private(set) var lidClosedSince: Date?
     private(set) var lidReady = false
     private(set) var message: String?
+    /// フタを閉じても眠らない設定（disablesleep 1）を、このアプリが入れているか
+    private(set) var lidActive = false
 
     // 設定（UserDefaults に残す）
     var keepWithLidClosed: Bool {
@@ -54,6 +56,7 @@ final class AppModel {
         lidMinutes = WakePolicy.clampLidMinutes(defaults.integer(forKey: Key.lidMinutes))
         keepDisplayOn = defaults.bool(forKey: Key.display)
         lidReady = SleepSwitch.isReady()
+        lidActive = defaults.bool(forKey: Key.weDisabled)
 
         // 前回「入」のまま終わっていたら、同じ期限で続ける（期限が過ぎていれば「切」）
         let savedEnd = defaults.object(forKey: Key.endAt) as? Double
@@ -170,6 +173,7 @@ final class AppModel {
         }
         if SleepSwitch.set(disabled: true) {
             defaults.set(true, forKey: Key.weDisabled)
+            lidActive = true
         } else {
             message = "フタを閉じたときの設定を入れられませんでした"
         }
@@ -187,6 +191,7 @@ final class AppModel {
         guard defaults.bool(forKey: Key.weDisabled) else { return }
         if SleepSwitch.set(disabled: false) {
             defaults.set(false, forKey: Key.weDisabled)
+            lidActive = false
         } else {
             message = "眠らせない設定を戻せませんでした。ターミナルで sudo pmset -a disablesleep 0"
         }
