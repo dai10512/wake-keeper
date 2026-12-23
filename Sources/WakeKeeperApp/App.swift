@@ -29,14 +29,14 @@ struct MenuView: View {
         if let message = model.message { Text("⚠️ \(message)") }
         Divider()
 
-        Menu(model.isOn ? "時間を変える" : "スリープを止める") {
+        // 入・切で名前や項目が変わらないよう、いつも同じ並びにする（切のときは「やめる」を灰色に）。
+        Menu("スリープを止める") {
             ForEach(AppModel.durationChoices, id: \.0) { title, seconds in
                 Button(title) { model.start(for: seconds) }
             }
         }
-        if model.isOn {
-            Button("スリープ止めをやめる") { model.stop() }
-        }
+        Button("スリープ止めをやめる") { model.stop() }
+            .disabled(!model.isOn)
         Divider()
 
         if model.lidReady {
