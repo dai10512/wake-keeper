@@ -30,24 +30,24 @@ struct MenuView: View {
         Divider()
 
         // 入・切で名前や項目が変わらないよう、いつも同じ並びにする（切のときは「やめる」を灰色に）。
-        Menu("スリープを止める") {
+        Menu("起きたままにする") {
             ForEach(AppModel.durationChoices, id: \.0) { title, seconds in
                 Button(title) { model.start(for: seconds) }
             }
         }
-        Button("スリープ止めをやめる") { model.stop() }
+        Button("ふつうに戻す（眠れるようにする）") { model.stop() }
             .disabled(!model.isOn)
         Divider()
 
         if model.lidReady {
-            Toggle("フタを閉じても起こしておく", isOn: $model.keepWithLidClosed)
+            Toggle("フタを閉じても起きたまま", isOn: $model.keepWithLidClosed)
         } else {
-            Button("フタを閉じても起こしておく（準備する…）") {
+            Button("フタを閉じても起きたまま（準備する…）") {
                 model.setUpLid()
                 if model.lidReady { model.keepWithLidClosed = true }
             }
         }
-        Picker("フタを閉じてから切るまで", selection: $model.lidMinutes) {
+        Picker("フタを閉じてから眠るまで", selection: $model.lidMinutes) {
             ForEach(AppModel.lidChoices, id: \.self) { m in
                 Text(Self.label(m)).tag(m)
             }
@@ -55,7 +55,7 @@ struct MenuView: View {
                 Text("\(Self.label(model.lidMinutes))（自分で決めた時間）").tag(model.lidMinutes)
             }
         }
-        Toggle("画面も消さない", isOn: $model.keepDisplayOn)
+        Toggle("画面もつけたまま", isOn: $model.keepDisplayOn)
         Divider()
 
         Toggle("ログイン時に起動", isOn: $model.launchAtLogin)
@@ -76,7 +76,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("フタを閉じてから切るまで") {
+            Section("フタを閉じてから眠るまで") {
                 HStack {
                     TextField("分", text: $text)
                         .frame(width: 70)
@@ -87,7 +87,7 @@ struct SettingsView: View {
                 Text("今：\(MenuView.label(model.lidMinutes))（1分〜24時間）")
                     .foregroundStyle(.secondary)
             }
-            Section("フタを閉じても起こしておく") {
+            Section("フタを閉じても起きたまま") {
                 if model.lidReady {
                     Text("準備済み（\(SleepSwitch.sudoersPath)）")
                     Button("準備を取り消す…") { model.removeLidSetup() }

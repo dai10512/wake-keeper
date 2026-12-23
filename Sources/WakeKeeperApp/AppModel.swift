@@ -68,8 +68,8 @@ final class AppModel {
     // MARK: 表示
 
     var statusText: String {
-        guard isOn else { return "スリープ止め：切" }
-        var text = "スリープ止め：入"
+        guard isOn else { return "今：ふつう（放っておくと眠る）" }
+        var text = "今：起きたまま"
         if let endAt { text += "（\(Self.clock(endAt)) まで）" } else { text += "（ずっと）" }
         return text
     }
@@ -104,7 +104,7 @@ final class AppModel {
     /// スリープ止めを入れる。`seconds` が nil なら「ずっと」。
     func start(for seconds: TimeInterval?) {
         guard assertion.hold(keepDisplayOn: keepDisplayOn) else {
-            message = "スリープ止めを入れられませんでした"
+            message = "起きたままにできませんでした"
             return
         }
         isOn = true
@@ -123,7 +123,7 @@ final class AppModel {
         restoreSleep()
     }
 
-    /// 「フタを閉じても起こしておく」の準備（管理者のパスワードを1回聞く）。
+    /// 「フタを閉じても起きたまま」の準備（管理者のパスワードを1回聞く）。
     func setUpLid() {
         lidReady = SleepSwitch.install()
         message = lidReady ? nil : "準備できませんでした（パスワードの入力をやめた、など）"
@@ -141,7 +141,7 @@ final class AppModel {
     private func applyLidSwitch() {
         guard isOn, keepWithLidClosed else { restoreSleep(); return }
         guard lidReady else {
-            message = "「フタを閉じても起こしておく」は、準備がまだです"
+            message = "「フタを閉じても起きたまま」は、準備がまだです"
             return
         }
         if SleepSwitch.set(disabled: true) {
