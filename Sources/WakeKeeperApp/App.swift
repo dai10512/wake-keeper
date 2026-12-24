@@ -116,7 +116,8 @@ struct StatusCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: model.isOn ? "cup.and.saucer.fill" : "moon.zzz")
+            // メニューバーと同じく、入は湯気の立つカップにそろえる
+            Image(systemName: model.isOn ? "cup.and.heat.waves.fill" : "moon.zzz")
                 .font(.system(size: 26))
                 .foregroundStyle(model.isOn ? Color.accentColor : .secondary)
                 .frame(width: 34)
@@ -132,6 +133,11 @@ struct StatusCard: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+                if model.isOn, let reason = model.steam.stillReason {
+                    Text(reason)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 0)
         }
@@ -143,13 +149,13 @@ struct StatusCard: View {
         if model.isOn {
             if let endAt = model.endAt {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
-                    Text("\(AppModel.clock(endAt)) まで（\(AppModel.remaining(until: endAt, now: context.date))）。過ぎたら眠らせるのをやめます。フタが閉じていれば、そのまま眠ります。")
+                    Text("\(AppModel.clock(endAt)) まで（\(AppModel.remaining(until: endAt, now: context.date))）。過ぎたらふつうに眠ります。")
                 }
             } else {
                 Text("止めるまでずっと。熱や電池が危なくなったときは、自動で止まります。")
             }
             if model.keepWithLidClosed {
-                Text("フタを閉じても眠りません。")
+                Text(model.endAt == nil ? "フタを閉じても眠りません。" : "フタを閉じても眠りません（時間が過ぎたら、閉じていればそのまま眠ります）。")
             }
         } else if let stopped = model.lastSafetyStop {
             Text(stopped + "。落ち着いたら、もう一度時間を選んでください。")
@@ -253,7 +259,12 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("このアプリでできること") {
-                Text("メニューバーの月（切）・カップ（入）のアイコンを押して、Mac を眠らせない時間を選びます。時間が過ぎるか、「いますぐ止める」を押すと、いつもの設定どおりに眠るようになります。")
+                Text("メニューバーの月（切）・湯気の立つカップ（入）のアイコンを押して、Mac を眠らせない時間を選びます。時間が過ぎるか、「いますぐ止める」を押すと、いつもの設定どおりに眠るようになります。")
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("入の間は、カップの湯気がゆれます。電池で動いているときと、「視差効果を減らす」がオンのときは、湯気を止めて電池の減りを抑えます。")
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("メニューバーの中の位置は、⌘ キーを押しながらアイコンをドラッグすると変えられます。")
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Section("安全のため自動で止まるとき") {

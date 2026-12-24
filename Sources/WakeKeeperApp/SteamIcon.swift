@@ -24,7 +24,7 @@ final class SteamAnimator {
 
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var wantsRunning = false
-    @ObservationIgnored private var onBattery = false
+    private(set) var onBattery = false
     /// いま湯気を動かしているか
     private(set) var animating = false
     @ObservationIgnored private var observer: NSObjectProtocol?
@@ -48,6 +48,7 @@ final class SteamAnimator {
     /// 入・切が変わったときに呼ぶ
     func setRunning(_ running: Bool) {
         wantsRunning = running
+        wantsRunningObserved = running
         apply()
     }
 
@@ -57,6 +58,15 @@ final class SteamAnimator {
         onBattery = battery
         apply()
     }
+
+    /// 湯気が止まっている理由（入の間だけ。動いていれば nil）。パネルで、なぜ止まっているかを見せる
+    var stillReason: String? {
+        guard wantsRunningObserved, !animating else { return nil }
+        if reduceMotion { return "「視差効果を減らす」がオンなので、湯気は止めています" }
+        if onBattery { return "電池で動いているので、湯気は止めています" }
+        return nil
+    }
+    private var wantsRunningObserved = false
 
     /// いま出す絵
     var image: NSImage {
