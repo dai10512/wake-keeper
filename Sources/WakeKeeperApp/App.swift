@@ -61,11 +61,11 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section("フタを閉じているときに眠らせる条件") {
+            Section("スリープ止めを自分で切る条件") {
                 Text("熱が高い（macOS の判定で「高い」以上）")
                 Text("電池の残りが 20% 未満")
                 Text("電池が 10分で 10% 以上減った")
-                Text("AC 電源のときは熱だけを見ます。眠らせたあとも入のまま待ち、フタを開ける・電源につなぐと戻ります。")
+                Text("AC 電源のときは熱だけを見ます。フタが閉じていれば、切ったあと眠らせます。また使うときは入れ直してください。")
                     .foregroundStyle(.secondary)
                 Text("記録：~/Library/Logs/WakeKeeper.log")
                     .foregroundStyle(.secondary)

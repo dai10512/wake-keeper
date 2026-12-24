@@ -6,10 +6,9 @@ final class PolicyTests: XCTestCase {
 
     let cool = PowerReading(onAC: false, batteryPercent: 80, heat: .nominal)
 
-    func state(isOn: Bool = true, endAt: Date? = nil, keep: Bool = true, closed: Bool = true,
-               paused: Bool = false, power: PowerReading? = nil, drop: Int = 0) -> WakeState {
-        WakeState(isOn: isOn, endAt: endAt, keepWithLidClosed: keep, lidClosed: closed,
-                  paused: paused, power: power ?? cool, drop: drop)
+    func state(isOn: Bool = true, endAt: Date? = nil, closed: Bool = true,
+               power: PowerReading? = nil, drop: Int = 0) -> WakeState {
+        WakeState(isOn: isOn, endAt: endAt, lidClosed: closed, power: power ?? cool, drop: drop)
     }
 
     func decide(_ s: WakeState, _ now: Date? = nil) -> WakeDecision {
@@ -38,20 +37,20 @@ final class PolicyTests: XCTestCase {
     func test熱が高いと眠らせる() {
         XCTAssertEqual(decide(state(power: .init(onAC: false, batteryPercent: 80, heat: .fair))), .keep)
         XCTAssertEqual(decide(state(power: .init(onAC: false, batteryPercent: 80, heat: .serious))),
-                       .pauseAndSleep(.hot))
+                       .stopBySafety(.hot))
         XCTAssertEqual(decide(state(power: .init(onAC: true, batteryPercent: 80, heat: .critical))),
-                       .pauseAndSleep(.hot))
+                       .stopBySafety(.hot))
     }
 
     func test電池の残りが20未満で眠らせる() {
         XCTAssertEqual(decide(state(power: .init(onAC: false, batteryPercent: 20, heat: .nominal))), .keep)
         XCTAssertEqual(decide(state(power: .init(onAC: false, batteryPercent: 19, heat: .nominal))),
-                       .pauseAndSleep(.lowBattery))
+                       .stopBySafety(.lowBattery))
     }
 
     func test減りが速いと眠らせる() {
         XCTAssertEqual(decide(state(drop: 9)), .keep)
-        XCTAssertEqual(decide(state(drop: 10)), .pauseAndSleep(.fastDrain))
+        XCTAssertEqual(decide(state(drop: 10)), .stopBySafety(.fastDrain))
     }
 
     func testAC電源では熱だけを見る() {
@@ -59,33 +58,14 @@ final class PolicyTests: XCTestCase {
         XCTAssertEqual(decide(state(power: ac, drop: 20)), .keep)
     }
 
-    func testフタが開いていれば見張らない() {
+    func testフタが開いていても見張る() {
+        let hot = PowerReading(onAC: false, batteryPercent: 80, heat: .critical)
+        XCTAssertEqual(decide(state(closed: false, power: hot)), .stopBySafety(.hot))
+    }
+
+    func test期限は安全の判定より先に見る() {
         let hot = PowerReading(onAC: false, batteryPercent: 5, heat: .critical)
-        XCTAssertEqual(decide(state(closed: false, power: hot)), .keep)
-    }
-
-    func testフタの設定が切なら見張らない() {
-        let hot = PowerReading(onAC: false, batteryPercent: 5, heat: .critical)
-        XCTAssertEqual(decide(state(keep: false, power: hot)), .keep)
-    }
-
-    func test眠らせたあとフタを開けると戻す() {
-        XCTAssertEqual(decide(state(closed: false, paused: true)), .resume)
-    }
-
-    func test眠らせたあと閉じたまま電池なら待つ() {
-        XCTAssertEqual(decide(state(paused: true)), .keep)
-    }
-
-    func test眠らせたあとAC電源につなぐと戻す() {
-        let ac = PowerReading(onAC: true, batteryPercent: 15, heat: .nominal)
-        XCTAssertEqual(decide(state(paused: true, power: ac)), .resume)
-        let acHot = PowerReading(onAC: true, batteryPercent: 15, heat: .serious)
-        XCTAssertEqual(decide(state(paused: true, power: acHot)), .keep)
-    }
-
-    func test眠らせたあとでも期限が来れば止める() {
-        XCTAssertEqual(decide(state(endAt: t0, paused: true), t0), .stopAndSleepByLid)
+        XCTAssertEqual(decide(state(endAt: t0, power: hot), t0), .stopAndSleepByLid)
     }
 
     func test減りの記録() {

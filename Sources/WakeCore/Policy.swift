@@ -32,7 +32,7 @@ public struct PowerReading: Equatable, Sendable {
     }
 }
 
-/// フタを閉じたまま眠らせる理由（ハードが危ないときだけ）。
+/// スリープ止めを切る理由（ハードが危ないときだけ）。
 public enum SafetyReason: String, Equatable, Sendable {
     /// 熱が高い
     case hot
@@ -50,13 +50,13 @@ public enum SafetyReason: String, Equatable, Sendable {
     }
 }
 
-/// 眠らせる基準（数字は仮。実機で試して直す）。
+/// 切る基準（数字は仮。実機で試して直す）。
 public struct SafetyLimits: Equatable, Sendable {
-    /// この熱以上で眠らせる
+    /// この熱以上で切る
     public var heat: Heat = .serious
-    /// 残りがこの % を切ったら眠らせる
+    /// 残りがこの % を切ったら切る
     public var lowBatteryPercent = 20
-    /// `drainWindow` 秒の間にこの % 以上減ったら眠らせる
+    /// `drainWindow` 秒の間にこの % 以上減ったら切る
     public var drainPercent = 10
     public var drainWindow: TimeInterval = 600
 
@@ -94,23 +94,16 @@ public struct WakeState: Equatable, Sendable {
     public var isOn: Bool
     /// 止める期限。nil は「ずっと」
     public var endAt: Date?
-    /// フタを閉じても起こしておく設定か
-    public var keepWithLidClosed: Bool
     /// フタが閉じているか
     public var lidClosed: Bool
-    /// 安全のために眠らせて、待っているところか
-    public var paused: Bool
     public var power: PowerReading
     /// 直近の電池の減り（%）
     public var drop: Int
 
-    public init(isOn: Bool, endAt: Date?, keepWithLidClosed: Bool, lidClosed: Bool,
-                paused: Bool, power: PowerReading, drop: Int) {
+    public init(isOn: Bool, endAt: Date?, lidClosed: Bool, power: PowerReading, drop: Int) {
         self.isOn = isOn
         self.endAt = endAt
-        self.keepWithLidClosed = keepWithLidClosed
         self.lidClosed = lidClosed
-        self.paused = paused
         self.power = power
         self.drop = drop
     }
@@ -123,10 +116,8 @@ public enum WakeDecision: Equatable, Sendable {
     case stopByTimer
     /// フタを閉じたまま期限が来たので、スリープ止めをやめて眠らせる
     case stopAndSleepByLid
-    /// ハードが危ないので眠らせる。スリープ止めは入のまま待つ
-    case pauseAndSleep(SafetyReason)
-    /// 待っていたが、フタが開いた・電源につないだので、また効かせる
-    case resume
+    /// ハードが危ないので、スリープ止めを切る（フタが閉じていれば眠らせる）
+    case stopBySafety(SafetyReason)
 }
 
 public enum WakePolicy {
@@ -138,17 +129,8 @@ public enum WakePolicy {
             // フタが閉じているなら、やめたあと眠らせる
             return s.lidClosed ? .stopAndSleepByLid : .stopByTimer
         }
-        // 安全の見張りは「フタを閉じても起こしておく」で閉じているときだけ。
-        // 開いているときは人が見ていて、macOS のふだんの守りも効くため。
-        let watching = s.keepWithLidClosed && s.lidClosed
-        if s.paused {
-            guard watching else { return .resume }
-            // 閉じたままでも、AC 電源につないで熱が下がれば戻す
-            if s.power.onAC, s.power.heat < limits.heat { return .resume }
-            return .keep
-        }
-        guard watching else { return .keep }
-        if let reason = safetyReason(s, limits: limits) { return .pauseAndSleep(reason) }
+        // 入の間はいつも見張る（フタの開け閉めに関わらず）
+        if let reason = safetyReason(s, limits: limits) { return .stopBySafety(reason) }
         return .keep
     }
 

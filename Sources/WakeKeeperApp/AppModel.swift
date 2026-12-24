@@ -11,8 +11,6 @@ final class AppModel {
     private(set) var isOn = false
     private(set) var endAt: Date?
     private(set) var lidClosed = false
-    /// 熱・電池のために眠らせて、フタを開ける・電源につなぐのを待っている理由
-    private(set) var pausedReason: SafetyReason?
     private(set) var lidReady = false
     private(set) var message: String?
 
@@ -75,11 +73,8 @@ final class AppModel {
 
     var lidText: String? {
         guard isOn else { return nil }
-        if let pausedReason {
-            return "\(pausedReason.label)ので眠らせました（フタを開ける・電源につなぐと戻ります）"
-        }
         guard keepWithLidClosed, lidClosed else { return nil }
-        return "フタを閉じています。熱と電池が危なくなったら眠ります"
+        return "フタを閉じています。熱と電池が危なくなったら切って眠ります"
     }
 
     var launchAtLogin: Bool {
@@ -111,7 +106,6 @@ final class AppModel {
         }
         isOn = true
         endAt = seconds.map { Date().addingTimeInterval($0) }
-        pausedReason = nil
         lidClosed = Lid.isClosed() == true
         drain = DrainTracker()
         message = nil
@@ -127,7 +121,6 @@ final class AppModel {
         assertion.release()
         isOn = false
         endAt = nil
-        pausedReason = nil
         restoreSleep()
     }
 
@@ -147,7 +140,7 @@ final class AppModel {
 
     /// 「入」かつ「フタを閉じても」のときだけ、眠らせない設定を入れる。それ以外は戻す。
     private func applyLidSwitch() {
-        guard isOn, keepWithLidClosed, pausedReason == nil else { restoreSleep(); return }
+        guard isOn, keepWithLidClosed else { restoreSleep(); return }
         guard lidReady else {
             message = "「フタを閉じても起こしておく」は、準備がまだです"
             return
@@ -190,8 +183,7 @@ final class AppModel {
             lidClosed = closed
         }
 
-        let state = WakeState(isOn: isOn, endAt: endAt, keepWithLidClosed: keepWithLidClosed,
-                              lidClosed: lidClosed, paused: pausedReason != nil,
+        let state = WakeState(isOn: isOn, endAt: endAt, lidClosed: lidClosed,
                               power: power, drop: drain.dropInWindow)
         switch WakePolicy.decide(state, now: now, limits: limits) {
         case .keep:
@@ -202,18 +194,15 @@ final class AppModel {
             stop(reason: "フタを閉じたまま期限が来た")
             EventLog.write("眠らせた（pmset sleepnow）")
             SleepSwitch.sleepNow()
-        case .pauseAndSleep(let reason):
-            // スリープ止めは入のまま。眠らせない設定だけ戻して眠らせる
-            pausedReason = reason
-            EventLog.write("眠らせた：\(reason.label)（\(EventLog.describe(power))・"
-                + "直近\(Int(limits.drainWindow / 60))分で \(drain.dropInWindow)% 減）")
-            restoreSleep()
-            SleepSwitch.sleepNow()
-        case .resume:
-            EventLog.write("戻した：\(lidClosed ? "電源につないだ" : "フタを開けた")（\(EventLog.describe(power))）")
-            pausedReason = nil
-            drain = DrainTracker()
-            applyLidSwitch()
+        case .stopBySafety(let reason):
+            let drop = drain.dropInWindow
+            stop(reason: "\(reason.label)（\(EventLog.describe(power))・"
+                + "直近\(Int(limits.drainWindow / 60))分で \(drop)% 減）")
+            message = "\(reason.label)ので、スリープ止めを切りました"
+            if lidClosed {
+                EventLog.write("眠らせた（pmset sleepnow）")
+                SleepSwitch.sleepNow()
+            }
         }
     }
 }
