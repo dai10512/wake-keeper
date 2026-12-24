@@ -145,7 +145,7 @@ final class AppModel {
         restoreSleep()
     }
 
-    /// 「フタを閉じても起こしておく」の準備（管理者のパスワードを1回聞く）。
+    /// 「フタを閉じても眠らせない」の準備（管理者のパスワードを1回聞く）。
     func setUpLid() {
         lidReady = SleepSwitch.install()
         message = lidReady ? nil : "準備できませんでした（パスワードの入力をやめた、など）"
@@ -163,7 +163,7 @@ final class AppModel {
     private func applyLidSwitch() {
         guard isOn, keepWithLidClosed else { restoreSleep(); return }
         guard lidReady else {
-            message = "「フタを閉じても起こしておく」は、準備がまだです"
+            message = "「フタを閉じても眠らせない」は、準備がまだです"
             return
         }
         // 入れたつもりでも、手で 0 に戻されていれば入れ直す
@@ -208,10 +208,12 @@ final class AppModel {
     }
 
     private func tick() {
-        guard isOn else { retryRestore(); return }
+        guard isOn else { power = Power.read(); retryRestore(); return }
         let now = Date()
         let power = Power.read()
         self.power = power
+        // 入のまま「フタ」を切ったときに戻せていなければ、やり直す
+        if !keepWithLidClosed, defaults.bool(forKey: Key.weDisabled) { restoreSleep() }
         drain.add(power, at: now, window: limits.drainWindow)
         if let last = lastOnAC, last != power.onAC {
             EventLog.write("電源：\(power.onAC ? "AC につないだ" : "電池に切り替わった")（\(EventLog.describe(power))）")

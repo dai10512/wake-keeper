@@ -51,8 +51,8 @@ struct PanelView: View {
             OptionRow(
                 title: "フタを閉じても眠らせない",
                 detail: model.lidReady
-                    ? "ふだんはフタを閉じると眠ります。入れると、閉じても動き続けます。"
-                    : "ふだんはフタを閉じると眠ります。入れると、閉じても動き続けます。初めて入れるときに管理者のパスワードを聞きます（Mac のスリープの設定を、このアプリが切り替えられるようにするため）。",
+                    ? "ふだんはフタを閉じると眠ります。入れると、時間を選んで始めた間は、閉じても動き続けます。"
+                    : "ふだんはフタを閉じると眠ります。入れると、時間を選んで始めた間は、閉じても動き続けます。初めて入れるときに管理者のパスワードを聞きます（Mac のスリープの設定を、このアプリが切り替えられるようにするため）。",
                 isOn: Binding(
                     get: { model.keepWithLidClosed },
                     set: { on in
@@ -217,7 +217,7 @@ enum SafetyCopy {
     static var minutes: Int { Int(limits.drainWindow / 60) }
 
     static var summary: String {
-        "本体が熱い・電池が \(limits.lowBatteryPercent)% 未満・\(minutes)分で \(limits.drainPercent)% 以上減った、のどれかになると自動で止まります。"
+        "本体が熱い・電池が \(limits.lowBatteryPercent)% 未満・\(minutes)分で \(limits.drainPercent)% 以上減った、のどれかになると自動で止まります（電源につないでいるときは熱だけ）。"
     }
 
     static var conditions: [String] {
