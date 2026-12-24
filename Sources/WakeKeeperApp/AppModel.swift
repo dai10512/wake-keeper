@@ -13,6 +13,10 @@ final class AppModel {
     private(set) var lidClosed = false
     private(set) var lidReady = false
     private(set) var message: String?
+    /// いまの電源と熱（画面に出す。開いたときと15秒ごとに読み直す）
+    private(set) var power: PowerReading?
+    /// 最後に自動で切った理由（画面で「なぜ止まったか」を見せる）
+    private(set) var lastSafetyStop: String?
 
     // 設定（UserDefaults に残す）
     var keepWithLidClosed: Bool {
@@ -92,7 +96,16 @@ final class AppModel {
         }
     }
 
-    private static func clock(_ date: Date) -> String {
+    /// 電源と熱を短く（例：「電池 63%・熱 ふつう」）
+    var powerText: String? { power.map(EventLog.describe) }
+
+    /// パネルを開いたときに電源と熱を読み直す
+    func refresh() {
+        power = Power.read()
+        lidReady = SleepSwitch.isReady()
+    }
+
+    static func clock(_ date: Date) -> String {
         let f = DateFormatter()
         f.dateFormat = "H:mm"
         return f.string(from: date)
@@ -111,6 +124,7 @@ final class AppModel {
         lidClosed = Lid.isClosed() == true
         drain = DrainTracker()
         message = nil
+        lastSafetyStop = nil
         let until = endAt.map { "\(Self.clock($0)) まで" } ?? "ずっと"
         let power = EventLog.describe(Power.read())
         EventLog.write("入：\(until)（\(power)）")
@@ -191,6 +205,7 @@ final class AppModel {
         guard isOn else { retryRestore(); return }
         let now = Date()
         let power = Power.read()
+        self.power = power
         drain.add(power, at: now, window: limits.drainWindow)
         if let last = lastOnAC, last != power.onAC {
             EventLog.write("電源：\(power.onAC ? "AC につないだ" : "電池に切り替わった")（\(EventLog.describe(power))）")
@@ -219,7 +234,7 @@ final class AppModel {
             let drop = drain.dropInWindow
             stop(reason: "\(reason.label)（\(EventLog.describe(power))・"
                 + "直近\(Int(limits.drainWindow / 60))分で \(drop)% 減）")
-            message = "\(reason.label)ので、スリープ止めを切りました"
+            lastSafetyStop = "\(reason.label)ため、\(Self.clock(now)) に自動で止めました"
             if lidClosed {
                 EventLog.write("眠らせた（pmset sleepnow）")
                 SleepSwitch.sleepNow()
