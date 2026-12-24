@@ -11,8 +11,8 @@ struct WakeKeeperApp: App {
         MenuBarExtra {
             PanelView(model: model)
         } label: {
-            // 形で見分けられるように、入はカップ、切は月にする
-            Image(systemName: model.isOn ? "cup.and.saucer.fill" : "moon.zzz")
+            // 色と形で見分けられるように、入はオレンジのカップと湯気、切は線だけの透けたカップにする
+            Image(nsImage: model.isOn ? CupIcon.on : CupIcon.off)
                 .accessibilityLabel("WakeKeeper: \(model.statusText)")
         }
         .menuBarExtraStyle(.window)
@@ -110,9 +110,9 @@ struct StatusCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: model.isOn ? "cup.and.saucer.fill" : "moon.zzz")
-                .font(.system(size: 26))
-                .foregroundStyle(model.isOn ? Color.accentColor : .secondary)
+            // メニューバーと同じ絵（アプリのロゴと同じ形）。入はオレンジ、切は線だけ
+            Image(nsImage: model.isOn ? CupIcon.panelOn : CupIcon.panelOff)
+                .foregroundStyle(.secondary)
                 .frame(width: 34)
             VStack(alignment: .leading, spacing: 4) {
                 Text(model.isOn ? "Mac を眠らせないでいます" : "Mac はふつうに眠ります")
@@ -137,13 +137,13 @@ struct StatusCard: View {
         if model.isOn {
             if let endAt = model.endAt {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
-                    Text("\(AppModel.clock(endAt)) まで（\(AppModel.remaining(until: endAt, now: context.date))）。過ぎたら眠らせるのをやめます。フタが閉じていれば、そのまま眠ります。")
+                    Text("\(AppModel.clock(endAt)) まで（\(AppModel.remaining(until: endAt, now: context.date))）。過ぎたらふつうに眠ります。")
                 }
             } else {
                 Text("止めるまでずっと。熱や電池が危なくなったときは、自動で止まります。")
             }
             if model.keepWithLidClosed {
-                Text("フタを閉じても眠りません。")
+                Text(model.endAt == nil ? "フタを閉じても眠りません。" : "フタを閉じても眠りません（時間が過ぎたら、閉じていればそのまま眠ります）。")
             }
         } else if let stopped = model.lastSafetyStop {
             Text(stopped + "。落ち着いたら、もう一度時間を選んでください。")
@@ -247,7 +247,12 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("このアプリでできること") {
-                Text("メニューバーの月（切）・カップ（入）のアイコンを押して、Mac を眠らせない時間を選びます。時間が過ぎるか、「いますぐ止める」を押すと、いつもの設定どおりに眠るようになります。")
+                Text("メニューバーのカップのアイコンを押して、Mac を眠らせない時間を選びます。時間が過ぎるか、「いますぐ止める」を押すと、いつもの設定どおりに眠るようになります。")
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("入の間はカップがオレンジになり、湯気が立ちます。切のときは、線だけの透けたカップです。")
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("メニューバーの中の位置は、⌘ キーを押しながらアイコンをドラッグすると変えられます。")
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Section("安全のため自動で止まるとき") {
