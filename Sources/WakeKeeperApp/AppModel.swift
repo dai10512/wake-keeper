@@ -40,6 +40,11 @@ final class AppModel {
         static let display = "keepDisplayOn"
         /// このアプリが「眠らせない設定」を入れたままか（異常終了のあと、次の起動で戻すため）
         static let weDisabled = "weDisabledSleep"
+        /// スリープ止めの入・切と期限（入れ替え・再起動・ログインのあとも続けるため）
+        static let isOn = "isOn"
+        static let endAt = "endAt"
+        /// 選んだ長さ（画面でどのボタンを選んだかを、起動し直しても見せるため）
+        static let chosen = "chosen"
     }
 
     private let defaults = UserDefaults.standard
@@ -57,8 +62,16 @@ final class AppModel {
         keepDisplayOn = defaults.bool(forKey: Key.display)
         lidReady = SleepSwitch.isReady()
 
-        // 前回、眠らせない設定を入れたまま終わっていたら、まず戻す
-        if defaults.bool(forKey: Key.weDisabled) { restoreSleep() }
+        // 前回「入」のまま終わっていたら、同じ期限で続ける（期限が過ぎていれば「切」）
+        let savedEnd = (defaults.object(forKey: Key.endAt) as? Double).map(Date.init(timeIntervalSince1970:))
+        switch WakePolicy.resume(wasOn: defaults.bool(forKey: Key.isOn), endAt: savedEnd, now: Date()) {
+        case .on(let end):
+            start(until: end, length: end == nil ? nil : defaults.object(forKey: Key.chosen) as? Double,
+                  resumed: true)
+        case .off: saveOn()
+        }
+        // 「切」で始めるのに、眠らせない設定が残っていれば戻す
+        if !isOn, defaults.bool(forKey: Key.weDisabled) { restoreSleep() }
 
         timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
@@ -66,7 +79,8 @@ final class AppModel {
         NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.stop(reason: "アプリの終了") }
+            // 終了・入れ替えでは Mac の設定だけ戻し、「入」の記録は残す（次の起動で続ける）
+            MainActor.assumeIsolated { self?.suspend() }
         }
     }
 
@@ -125,20 +139,26 @@ final class AppModel {
 
     /// スリープ止めを入れる。`seconds` が nil なら「ずっと」。
     func start(for seconds: TimeInterval?) {
+        start(until: seconds.map { Date().addingTimeInterval($0) }, length: seconds, resumed: false)
+    }
+
+    /// スリープ止めを入れる。`end` が nil なら「ずっと」。`resumed` は起動時に前回の続きを始めるとき。
+    private func start(until end: Date?, length: TimeInterval?, resumed: Bool) {
         guard assertion.hold(keepDisplayOn: keepDisplayOn) else {
             message = "スリープ止めを入れられませんでした"
             return
         }
         isOn = true
-        chosen = seconds
-        endAt = seconds.map { Date().addingTimeInterval($0) }
+        chosen = length
+        endAt = end
         lidClosed = Lid.isClosed() == true
         drain = DrainTracker()
         message = nil
         lastSafetyStop = nil
         let until = endAt.map { "\(Self.clock($0)) まで" } ?? "ずっと"
         let power = EventLog.describe(Power.read())
-        EventLog.write("入：\(until)（\(power)）")
+        EventLog.write("入\(resumed ? "（起動時に前回の続き）" : "")：\(until)（\(power)）")
+        saveOn()
         applyLidSwitch()
     }
 
@@ -148,7 +168,24 @@ final class AppModel {
         assertion.release()
         isOn = false
         endAt = nil
+        saveOn()
         restoreSleep()
+    }
+
+    /// アプリの終了で、スリープ止めと Mac の設定だけ戻す。「入」の記録は消さない。
+    private func suspend() {
+        if isOn { EventLog.write("アプリの終了（入は残し、次の起動で続ける）") }
+        assertion.release()
+        restoreSleep()
+    }
+
+    /// 今の入・切と期限を残す。
+    private func saveOn() {
+        defaults.set(isOn, forKey: Key.isOn)
+        if let endAt { defaults.set(endAt.timeIntervalSince1970, forKey: Key.endAt) }
+        else { defaults.removeObject(forKey: Key.endAt) }
+        if let chosen { defaults.set(chosen, forKey: Key.chosen) }
+        else { defaults.removeObject(forKey: Key.chosen) }
     }
 
     /// 「フタを閉じても眠らせない」の準備（管理者のパスワードを1回聞く）。

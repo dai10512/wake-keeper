@@ -92,7 +92,7 @@ struct PanelView: View {
                     }
                     Spacer()
                     Button("終了") { NSApplication.shared.terminate(nil) }
-                        .help("終了すると、Mac はいつもの設定どおりに眠るようになります")
+                        .help("終了している間は、Mac はいつもの設定どおりに眠ります。眠らせない時間が残っていれば、次に起動したときに続きから始めます")
                 }
             }
             .font(.callout)
