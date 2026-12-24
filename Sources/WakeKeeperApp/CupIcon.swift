@@ -66,7 +66,7 @@ enum CupIcon {
             ctx.fillEllipse(in: ellipse(512, 284, 292, 60))
             ctx.fill(CGRect(x: 220, y: 284, width: 584, height: 16))
             ctx.fillEllipse(in: ellipse(512, 300, 292, 60))
-            clear { ctx.fillEllipse(in: ellipse(490, 304, 150, 28)) }
+            clear { ctx.fillEllipse(in: ellipse(490, 304, 160, 34)) }
 
             // 取っ手
             ctx.setLineWidth(46)
@@ -92,15 +92,25 @@ enum CupIcon {
                 clear { ctx.fillEllipse(in: coffee) }
             } else {
                 // 切：中を抜いて、線だけのカップにする
-                clear { ctx.addPath(body); ctx.fillPath(); ctx.fillEllipse(in: rim) }
-                ctx.setLineWidth(46)
-                ctx.addPath(body); ctx.strokePath()
-                ctx.strokeEllipse(in: rim.insetBy(dx: 10, dy: 10))
+                clear { ctx.addPath(body); ctx.fillPath(); ctx.fillEllipse(in: ellipse(490, 590, 230, 76)) }
+                // 胴は上の辺を閉じず、端を口の輪の内側で切る（丸い端と口の線が重なると、口の左右が団子になる）
+                ctx.saveGState()
+                ctx.setLineCap(.butt)
+                ctx.setLineWidth(38)
+                ctx.move(to: CGPoint(x: 278, y: 570))
+                ctx.addCurve(to: CGPoint(x: 420, y: 306), control1: CGPoint(x: 284, y: 430), control2: CGPoint(x: 340, y: 306))
+                ctx.addLine(to: CGPoint(x: 560, y: 306))
+                ctx.addCurve(to: CGPoint(x: 702, y: 570), control1: CGPoint(x: 640, y: 306), control2: CGPoint(x: 696, y: 430))
+                ctx.strokePath()
+                ctx.restoreGState()
+                // 口は線で引かず、外の楕円を塗って内の楕円を抜く（開口の高さを 4px ほど残す）
+                ctx.fillEllipse(in: ellipse(490, 590, 230, 76))
+                clear { ctx.fillEllipse(in: ellipse(490, 590, 174, 36)) }
             }
 
-            // 湯気（ロゴと同じ S 字。細いと消えるので、ロゴの 30 より太くする）
-            ctx.setLineWidth(42)
-            for (x, y, h): (CGFloat, CGFloat, CGFloat) in [(400, 690, 110), (490, 700, 140), (580, 690, 110)] {
+            // 湯気（ロゴと同じ S 字。細いと消えるのでロゴの 30 より太く、口とくっつかないよう下端を少し上げる）
+            ctx.setLineWidth(36)
+            for (x, y, h): (CGFloat, CGFloat, CGFloat) in [(400, 700, 100), (490, 710, 130), (580, 700, 100)] {
                 ctx.move(to: CGPoint(x: x, y: y))
                 ctx.addCurve(to: CGPoint(x: x, y: y + h),
                              control1: CGPoint(x: x - 50, y: y + h * 0.42), control2: CGPoint(x: x + 50, y: y + h * 0.58))
