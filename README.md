@@ -1,4 +1,4 @@
-<img src="assets/icon-1024.png" width="96" align="right" alt="WakeKeeper のアイコン">
+<img src="assets/icon-1024.png" width="128" alt="WakeKeeper のアイコン">
 
 # WakeKeeper
 
@@ -6,7 +6,6 @@ Mac を眠らせないための、メニューバーのアプリ。
 
 - 動く環境：macOS 14 以降
 - 配布：ソースだけ（自分でビルドして使う。下の「作り方」）
-
 
 - ふだんは Mac を起こしたままにする。フタを閉じても眠らせない
 - 熱が高い・電池が危ないときだけ、自分で切る
