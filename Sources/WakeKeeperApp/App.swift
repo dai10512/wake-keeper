@@ -110,10 +110,9 @@ struct StatusCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            // メニューバーと同じく、入はオレンジのカップと湯気、切は線だけのカップにそろえる
-            Image(systemName: model.isOn ? "cup.and.heat.waves.fill" : "cup.and.saucer")
-                .font(.system(size: 26))
-                .foregroundStyle(model.isOn ? Color(nsColor: CupIcon.orange) : .secondary)
+            // メニューバーと同じ絵（アプリのロゴと同じ形）。入はオレンジ、切は線だけ
+            Image(nsImage: model.isOn ? CupIcon.panelOn : CupIcon.panelOff)
+                .foregroundStyle(.secondary)
                 .frame(width: 34)
             VStack(alignment: .leading, spacing: 4) {
                 Text(model.isOn ? "Mac を眠らせないでいます" : "Mac はふつうに眠ります")
