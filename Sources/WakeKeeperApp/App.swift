@@ -47,44 +47,27 @@ struct MenuView: View {
                 if model.lidReady { model.keepWithLidClosed = true }
             }
         }
-        Picker("フタを閉じてから切るまで", selection: $model.lidMinutes) {
-            ForEach(AppModel.lidChoices, id: \.self) { m in
-                Text(Self.label(m)).tag(m)
-            }
-            if !AppModel.lidChoices.contains(model.lidMinutes) {
-                Text("\(Self.label(model.lidMinutes))（自分で決めた時間）").tag(model.lidMinutes)
-            }
-        }
         Toggle("画面も消さない", isOn: $model.keepDisplayOn)
         Divider()
 
         Toggle("ログイン時に起動", isOn: $model.launchAtLogin)
-        SettingsLink { Text("設定…（時間を自分で決める）") }
+        SettingsLink { Text("設定…") }
         Button("WakeKeeper を終了") { NSApplication.shared.terminate(nil) }
-    }
-
-    static func label(_ minutes: Int) -> String {
-        if minutes % 60 == 0 { return "\(minutes / 60)時間" }
-        if minutes > 60 { return "\(minutes / 60)時間\(minutes % 60)分" }
-        return "\(minutes)分"
     }
 }
 
 struct SettingsView: View {
     @Bindable var model: AppModel
-    @State private var text = ""
 
     var body: some View {
         Form {
-            Section("フタを閉じてから切るまで") {
-                HStack {
-                    TextField("分", text: $text)
-                        .frame(width: 70)
-                        .onSubmit(apply)
-                    Text("分")
-                    Button("決める", action: apply)
-                }
-                Text("今：\(MenuView.label(model.lidMinutes))（1分〜24時間）")
+            Section("スリープ止めを自分で切る条件") {
+                Text("熱が高い（macOS の判定で「高い」以上）")
+                Text("電池の残りが 20% 未満")
+                Text("電池が 10分で 10% 以上減った")
+                Text("AC 電源のときは熱だけを見ます。フタが閉じていれば、切ったあと眠らせます。また使うときは入れ直してください。")
+                    .foregroundStyle(.secondary)
+                Text("記録：~/Library/Logs/WakeKeeper.log")
                     .foregroundStyle(.secondary)
             }
             Section("フタを閉じても起こしておく") {
@@ -99,12 +82,5 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 380)
-        .onAppear { text = String(model.lidMinutes) }
-    }
-
-    private func apply() {
-        guard let m = Int(text.trimmingCharacters(in: .whitespaces)) else { return }
-        model.lidMinutes = WakePolicy.clampLidMinutes(m)
-        text = String(model.lidMinutes)
     }
 }

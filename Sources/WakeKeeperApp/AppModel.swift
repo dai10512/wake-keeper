@@ -3,23 +3,20 @@ import Observation
 import ServiceManagement
 import WakeCore
 
-/// アプリの状態と操作。15秒おきに「続けるか・やめるか」を確かめる。
+/// アプリの状態と操作。15秒おきに「続けるか・やめるか・眠らせるか」を確かめる。
 @MainActor
 @Observable
 final class AppModel {
     // 画面に出す状態
     private(set) var isOn = false
     private(set) var endAt: Date?
-    private(set) var lidClosedSince: Date?
+    private(set) var lidClosed = false
     private(set) var lidReady = false
     private(set) var message: String?
 
     // 設定（UserDefaults に残す）
     var keepWithLidClosed: Bool {
         didSet { defaults.set(keepWithLidClosed, forKey: Key.keepLid); applyLidSwitch() }
-    }
-    var lidMinutes: Int {
-        didSet { defaults.set(lidMinutes, forKey: Key.lidMinutes) }
     }
     var keepDisplayOn: Bool {
         didSet {
@@ -28,14 +25,12 @@ final class AppModel {
         }
     }
 
-    static let lidChoices = [30, 60, 120]
     static let durationChoices: [(String, TimeInterval?)] = [
         ("30分", 1800), ("1時間", 3600), ("2時間", 7200), ("4時間", 14400), ("ずっと", nil),
     ]
 
     private enum Key {
         static let keepLid = "keepWithLidClosed"
-        static let lidMinutes = "lidMinutes"
         static let display = "keepDisplayOn"
         /// このアプリが「眠らせない設定」を入れたままか（異常終了のあと、次の起動で戻すため）
         static let weDisabled = "weDisabledSleep"
@@ -44,11 +39,15 @@ final class AppModel {
     private let defaults = UserDefaults.standard
     private let assertion = IdleAssertion()
     private var timer: Timer?
+    private var drain = DrainTracker()
+    private let limits = SafetyLimits()
+    /// 前回の電源（切り替わりをログに残すため）
+    private var lastOnAC: Bool?
+    /// 戻せなかったことを、もうログに書いたか（15秒ごとのやり直しで同じ行を重ねないため）
+    private var loggedRestoreFailure = false
 
     init() {
-        defaults.register(defaults: [Key.lidMinutes: 60])
         keepWithLidClosed = defaults.bool(forKey: Key.keepLid)
-        lidMinutes = WakePolicy.clampLidMinutes(defaults.integer(forKey: Key.lidMinutes))
         keepDisplayOn = defaults.bool(forKey: Key.display)
         lidReady = SleepSwitch.isReady()
 
@@ -61,7 +60,7 @@ final class AppModel {
         NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.stop() }
+            MainActor.assumeIsolated { self?.stop(reason: "アプリの終了") }
         }
     }
 
@@ -75,9 +74,9 @@ final class AppModel {
     }
 
     var lidText: String? {
-        guard isOn, keepWithLidClosed, let closed = lidClosedSince else { return nil }
-        let at = closed.addingTimeInterval(TimeInterval(lidMinutes * 60))
-        return "フタを閉じています。\(Self.clock(at)) に眠ります"
+        guard isOn else { return nil }
+        guard keepWithLidClosed, lidClosed else { return nil }
+        return "フタを閉じています。熱と電池が危なくなったら切って眠ります"
     }
 
     var launchAtLogin: Bool {
@@ -109,17 +108,21 @@ final class AppModel {
         }
         isOn = true
         endAt = seconds.map { Date().addingTimeInterval($0) }
-        lidClosedSince = nil
+        lidClosed = Lid.isClosed() == true
+        drain = DrainTracker()
         message = nil
+        let until = endAt.map { "\(Self.clock($0)) まで" } ?? "ずっと"
+        let power = EventLog.describe(Power.read())
+        EventLog.write("入：\(until)（\(power)）")
         applyLidSwitch()
     }
 
     /// スリープ止めをやめ、Mac の設定を元に戻す。
-    func stop() {
+    func stop(reason: String = "手で") {
+        if isOn { EventLog.write("切：\(reason)") }
         assertion.release()
         isOn = false
         endAt = nil
-        lidClosedSince = nil
         restoreSleep()
     }
 
@@ -144,42 +147,83 @@ final class AppModel {
             message = "「フタを閉じても起こしておく」は、準備がまだです"
             return
         }
+        // 入れたつもりでも、手で 0 に戻されていれば入れ直す
+        if defaults.bool(forKey: Key.weDisabled), SleepSwitch.isDisabled() != false { return }
         if SleepSwitch.set(disabled: true) {
             defaults.set(true, forKey: Key.weDisabled)
+            EventLog.write("眠らせない設定（disablesleep 1）を入れた")
         } else {
+            EventLog.write("眠らせない設定（disablesleep 1）を入れられなかった")
             message = "フタを閉じたときの設定を入れられませんでした"
         }
     }
 
     /// このアプリが入れた「眠らせない設定」を外す。入れていなければ触らない。
-    private func restoreSleep() {
-        guard defaults.bool(forKey: Key.weDisabled) else { return }
+    @discardableResult
+    private func restoreSleep() -> Bool {
+        guard defaults.bool(forKey: Key.weDisabled) else { return true }
         if SleepSwitch.set(disabled: false) {
             defaults.set(false, forKey: Key.weDisabled)
-        } else {
-            message = "眠らせない設定を戻せませんでした。ターミナルで sudo pmset -a disablesleep 0"
+            loggedRestoreFailure = false
+            EventLog.write("眠らせない設定（disablesleep 0）を戻した")
+            return true
+        }
+        if !loggedRestoreFailure {
+            EventLog.write("眠らせない設定（disablesleep 0）を戻せなかった（15秒ごとにやり直す）")
+            loggedRestoreFailure = true
+        }
+        message = "眠らせない設定を戻せませんでした。ターミナルで sudo pmset -a disablesleep 0"
+        return false
+    }
+
+    /// 切のあとも眠らせない設定が残っていたら、戻すのをやり直す。
+    /// フタが閉じていれば眠らせる（熱いまま閉じて起きっぱなしにしないため）。
+    private func retryRestore() {
+        guard defaults.bool(forKey: Key.weDisabled) else { return }
+        let restored = restoreSleep()
+        if Lid.isClosed() == true {
+            if restored { EventLog.write("やり直しで戻せたので眠らせた（pmset sleepnow）") }
+            SleepSwitch.sleepNow()
         }
     }
 
     private func tick() {
-        guard isOn else { return }
+        guard isOn else { retryRestore(); return }
         let now = Date()
-        if Lid.isClosed() == true {
-            if lidClosedSince == nil { lidClosedSince = now }
-        } else {
-            lidClosedSince = nil
+        let power = Power.read()
+        drain.add(power, at: now, window: limits.drainWindow)
+        if let last = lastOnAC, last != power.onAC {
+            EventLog.write("電源：\(power.onAC ? "AC につないだ" : "電池に切り替わった")（\(EventLog.describe(power))）")
         }
-        let state = WakeState(isOn: isOn, endAt: endAt, keepWithLidClosed: keepWithLidClosed,
-                              lidClosedSince: lidClosedSince,
-                              lidTimeout: TimeInterval(lidMinutes * 60))
-        switch WakePolicy.decide(state, now: now) {
+        lastOnAC = power.onAC
+
+        // 読めないときは前の値を保つ（誤って「開けた」扱いにしない）
+        let closed = Lid.isClosed() ?? lidClosed
+        if closed != lidClosed {
+            EventLog.write("フタを\(closed ? "閉じた" : "開けた")（\(EventLog.describe(power))）")
+            lidClosed = closed
+        }
+
+        let state = WakeState(isOn: isOn, endAt: endAt, lidClosed: lidClosed,
+                              power: power, drop: drain.dropInWindow)
+        switch WakePolicy.decide(state, now: now, limits: limits) {
         case .keep:
             break
         case .stopByTimer:
-            stop()
+            stop(reason: "期限が来た")
         case .stopAndSleepByLid:
-            stop()
+            stop(reason: "フタを閉じたまま期限が来た")
+            EventLog.write("眠らせた（pmset sleepnow）")
             SleepSwitch.sleepNow()
+        case .stopBySafety(let reason):
+            let drop = drain.dropInWindow
+            stop(reason: "\(reason.label)（\(EventLog.describe(power))・"
+                + "直近\(Int(limits.drainWindow / 60))分で \(drop)% 減）")
+            message = "\(reason.label)ので、スリープ止めを切りました"
+            if lidClosed {
+                EventLog.write("眠らせた（pmset sleepnow）")
+                SleepSwitch.sleepNow()
+            }
         }
     }
 }
