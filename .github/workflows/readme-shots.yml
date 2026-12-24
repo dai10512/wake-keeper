@@ -1,0 +1,21 @@
+# README 用の画面の画像を撮る（この一時ブランチだけ。main には入れない）
+name: readme-shots
+on:
+  push:
+    branches: [tmp/readme-shots]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test
+        run: swift test 2>&1 | tail -30
+      - name: Shoot
+        run: zsh _shots/run.sh
+      - if: always()
+        run: |
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git checkout -- Sources; git add _shots && git commit -m "shots" && git push
