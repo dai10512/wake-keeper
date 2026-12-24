@@ -50,13 +50,13 @@ final class PolicyTests: XCTestCase {
     }
 
     func test減りが速いと眠らせる() {
-        XCTAssertEqual(decide(state(drop: 4)), .keep)
-        XCTAssertEqual(decide(state(drop: 5)), .pauseAndSleep(.fastDrain))
+        XCTAssertEqual(decide(state(drop: 9)), .keep)
+        XCTAssertEqual(decide(state(drop: 10)), .pauseAndSleep(.fastDrain))
     }
 
     func testAC電源では熱だけを見る() {
         let ac = PowerReading(onAC: true, batteryPercent: 10, heat: .fair)
-        XCTAssertEqual(decide(state(power: ac, drop: 9)), .keep)
+        XCTAssertEqual(decide(state(power: ac, drop: 20)), .keep)
     }
 
     func testフタが開いていれば見張らない() {

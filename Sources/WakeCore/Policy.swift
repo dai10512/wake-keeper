@@ -57,7 +57,7 @@ public struct SafetyLimits: Equatable, Sendable {
     /// 残りがこの % を切ったら眠らせる
     public var lowBatteryPercent = 20
     /// `drainWindow` 秒の間にこの % 以上減ったら眠らせる
-    public var drainPercent = 5
+    public var drainPercent = 10
     public var drainWindow: TimeInterval = 600
 
     public init() {}
