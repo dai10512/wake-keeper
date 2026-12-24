@@ -10,6 +10,8 @@ final class AppModel {
     // 画面に出す状態
     private(set) var isOn = false
     private(set) var endAt: Date?
+    /// いま選ばれている長さ（nil は「ずっと」。画面でどのボタンを選んだかを見せる）
+    private(set) var chosen: TimeInterval?
     private(set) var lidClosed = false
     private(set) var lidReady = false
     private(set) var message: String?
@@ -128,6 +130,7 @@ final class AppModel {
             return
         }
         isOn = true
+        chosen = seconds
         endAt = seconds.map { Date().addingTimeInterval($0) }
         lidClosed = Lid.isClosed() == true
         drain = DrainTracker()
