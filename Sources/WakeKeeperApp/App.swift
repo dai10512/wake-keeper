@@ -11,15 +11,9 @@ struct WakeKeeperApp: App {
         MenuBarExtra {
             PanelView(model: model)
         } label: {
-            // 形で見分けられるように、入は湯気の立つカップ（湯気がゆれる）、切は月にする
-            Group {
-                if model.isOn {
-                    Image(nsImage: model.steam.image)
-                } else {
-                    Image(systemName: "moon.zzz")
-                }
-            }
-            .accessibilityLabel("WakeKeeper: \(model.statusText)")
+            // 色と形で見分けられるように、入はオレンジのカップと湯気、切は線だけの透けたカップにする
+            Image(nsImage: model.isOn ? CupIcon.on : CupIcon.off)
+                .accessibilityLabel("WakeKeeper: \(model.statusText)")
         }
         .menuBarExtraStyle(.window)
 
@@ -116,10 +110,10 @@ struct StatusCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            // メニューバーと同じく、入は湯気の立つカップにそろえる
-            Image(systemName: model.isOn ? "cup.and.heat.waves.fill" : "moon.zzz")
+            // メニューバーと同じく、入はオレンジのカップと湯気、切は線だけのカップにそろえる
+            Image(systemName: model.isOn ? "cup.and.heat.waves.fill" : "cup.and.saucer")
                 .font(.system(size: 26))
-                .foregroundStyle(model.isOn ? Color.accentColor : .secondary)
+                .foregroundStyle(model.isOn ? Color(nsColor: CupIcon.orange) : .secondary)
                 .frame(width: 34)
             VStack(alignment: .leading, spacing: 4) {
                 Text(model.isOn ? "Mac を眠らせないでいます" : "Mac はふつうに眠ります")
@@ -130,11 +124,6 @@ struct StatusCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let power = model.powerText {
                     Text("いまの電源：\(power)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                if model.isOn, let reason = model.steam.stillReason {
-                    Text(reason)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -259,9 +248,9 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("このアプリでできること") {
-                Text("メニューバーの月（切）・湯気の立つカップ（入）のアイコンを押して、Mac を眠らせない時間を選びます。時間が過ぎるか、「いますぐ止める」を押すと、いつもの設定どおりに眠るようになります。")
+                Text("メニューバーのカップのアイコンを押して、Mac を眠らせない時間を選びます。時間が過ぎるか、「いますぐ止める」を押すと、いつもの設定どおりに眠るようになります。")
                     .fixedSize(horizontal: false, vertical: true)
-                Text("入の間は、カップの湯気がゆれます。電池で動いているときと、「視差効果を減らす」がオンのときは、湯気を止めて電池の減りを抑えます。")
+                Text("入の間はカップがオレンジになり、湯気が立ちます。切のときは、線だけの透けたカップです。")
                     .fixedSize(horizontal: false, vertical: true)
                 Text("メニューバーの中の位置は、⌘ キーを押しながらアイコンをドラッグすると変えられます。")
                     .foregroundStyle(.secondary)

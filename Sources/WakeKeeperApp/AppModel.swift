@@ -8,11 +8,7 @@ import WakeCore
 @Observable
 final class AppModel {
     // 画面に出す状態
-    private(set) var isOn = false {
-        didSet { if isOn != oldValue { steam.setRunning(isOn) } }
-    }
-    /// メニューバーの湯気のアニメーション（入の間だけ動く）
-    let steam = SteamAnimator()
+    private(set) var isOn = false
     private(set) var endAt: Date?
     /// いま選ばれている長さ（nil は「ずっと」。画面でどのボタンを選んだかを見せる）
     private(set) var chosen: TimeInterval?
@@ -20,9 +16,7 @@ final class AppModel {
     private(set) var lidReady = false
     private(set) var message: String?
     /// いまの電源と熱（画面に出す。開いたときと15秒ごとに読み直す）
-    private(set) var power: PowerReading? {
-        didSet { if let power { steam.setOnBattery(!power.onAC) } }
-    }
+    private(set) var power: PowerReading?
     /// 最後に自動で切った理由（画面で「なぜ止まったか」を見せる）
     private(set) var lastSafetyStop: String?
 
