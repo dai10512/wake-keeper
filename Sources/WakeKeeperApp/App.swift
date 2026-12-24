@@ -83,7 +83,7 @@ struct PanelView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Toggle("Mac にログインしたら WakeKeeper を起動", isOn: Binding(
                     get: { model.launchAtLogin },
-                    set: { model.launchAtLogin = $0 }))
+                    set: { model.setLaunchAtLogin($0) }))
                     .toggleStyle(.checkbox)
                 HStack {
                     Button("設定と詳しい説明…") {

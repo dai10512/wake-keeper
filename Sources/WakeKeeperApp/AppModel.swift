@@ -77,17 +77,19 @@ final class AppModel {
         return text
     }
 
-    var launchAtLogin: Bool {
-        get { SMAppService.mainApp.status == .enabled }
-        set {
-            do {
-                if newValue { try SMAppService.mainApp.register() }
-                else { try SMAppService.mainApp.unregister() }
-                message = nil
-            } catch {
-                message = "ログイン時の起動を変えられませんでした"
-            }
+    /// ログイン時に起動するか。SMAppService の値は Observation で追えないので、
+    /// 持っておいて、変えたあとと開いたときに読み直す（チェックが画面に出ない不具合の対策）。
+    private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
+
+    func setLaunchAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() }
+            else { try SMAppService.mainApp.unregister() }
+            message = nil
+        } catch {
+            message = "ログイン時の起動を変えられませんでした"
         }
+        launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
     /// 電源と熱を短く（例：「電池 63%・熱 ふつう」）
@@ -97,6 +99,7 @@ final class AppModel {
     func refresh() {
         power = Power.read()
         lidReady = SleepSwitch.isReady()
+        launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
     static let restoreFailedMessage =
