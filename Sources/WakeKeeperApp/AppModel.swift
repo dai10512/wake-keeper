@@ -8,7 +8,11 @@ import WakeCore
 @Observable
 final class AppModel {
     // 画面に出す状態
-    private(set) var isOn = false
+    private(set) var isOn = false {
+        didSet { if isOn != oldValue { steam.setRunning(isOn) } }
+    }
+    /// メニューバーの湯気のアニメーション（入の間だけ動く）
+    let steam = SteamAnimator()
     private(set) var endAt: Date?
     /// いま選ばれている長さ（nil は「ずっと」。画面でどのボタンを選んだかを見せる）
     private(set) var chosen: TimeInterval?

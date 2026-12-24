@@ -11,9 +11,15 @@ struct WakeKeeperApp: App {
         MenuBarExtra {
             PanelView(model: model)
         } label: {
-            // 形で見分けられるように、入はカップ、切は月にする
-            Image(systemName: model.isOn ? "cup.and.saucer.fill" : "moon.zzz")
-                .accessibilityLabel("WakeKeeper: \(model.statusText)")
+            // 形で見分けられるように、入は湯気の立つカップ（湯気がゆれる）、切は月にする
+            Group {
+                if model.isOn {
+                    Image(nsImage: model.steam.image)
+                } else {
+                    Image(systemName: "moon.zzz")
+                }
+            }
+            .accessibilityLabel("WakeKeeper: \(model.statusText)")
         }
         .menuBarExtraStyle(.window)
 
