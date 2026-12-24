@@ -43,6 +43,8 @@ final class AppModel {
     private let limits = SafetyLimits()
     /// 前回の電源（切り替わりをログに残すため）
     private var lastOnAC: Bool?
+    /// 戻せなかったことを、もうログに書いたか（15秒ごとのやり直しで同じ行を重ねないため）
+    private var loggedRestoreFailure = false
 
     init() {
         keepWithLidClosed = defaults.bool(forKey: Key.keepLid)
@@ -157,19 +159,36 @@ final class AppModel {
     }
 
     /// このアプリが入れた「眠らせない設定」を外す。入れていなければ触らない。
-    private func restoreSleep() {
-        guard defaults.bool(forKey: Key.weDisabled) else { return }
+    @discardableResult
+    private func restoreSleep() -> Bool {
+        guard defaults.bool(forKey: Key.weDisabled) else { return true }
         if SleepSwitch.set(disabled: false) {
             defaults.set(false, forKey: Key.weDisabled)
+            loggedRestoreFailure = false
             EventLog.write("眠らせない設定（disablesleep 0）を戻した")
-        } else {
-            EventLog.write("眠らせない設定（disablesleep 0）を戻せなかった")
-            message = "眠らせない設定を戻せませんでした。ターミナルで sudo pmset -a disablesleep 0"
+            return true
+        }
+        if !loggedRestoreFailure {
+            EventLog.write("眠らせない設定（disablesleep 0）を戻せなかった（15秒ごとにやり直す）")
+            loggedRestoreFailure = true
+        }
+        message = "眠らせない設定を戻せませんでした。ターミナルで sudo pmset -a disablesleep 0"
+        return false
+    }
+
+    /// 切のあとも眠らせない設定が残っていたら、戻すのをやり直す。
+    /// フタが閉じていれば眠らせる（熱いまま閉じて起きっぱなしにしないため）。
+    private func retryRestore() {
+        guard defaults.bool(forKey: Key.weDisabled) else { return }
+        let restored = restoreSleep()
+        if Lid.isClosed() == true {
+            if restored { EventLog.write("やり直しで戻せたので眠らせた（pmset sleepnow）") }
+            SleepSwitch.sleepNow()
         }
     }
 
     private func tick() {
-        guard isOn else { return }
+        guard isOn else { retryRestore(); return }
         let now = Date()
         let power = Power.read()
         drain.add(power, at: now, window: limits.drainWindow)
