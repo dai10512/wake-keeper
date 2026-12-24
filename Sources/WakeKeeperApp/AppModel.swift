@@ -145,7 +145,8 @@ final class AppModel {
             message = "「フタを閉じても起こしておく」は、準備がまだです"
             return
         }
-        guard !defaults.bool(forKey: Key.weDisabled) else { return }
+        // 入れたつもりでも、手で 0 に戻されていれば入れ直す
+        if defaults.bool(forKey: Key.weDisabled), SleepSwitch.isDisabled() != false { return }
         if SleepSwitch.set(disabled: true) {
             defaults.set(true, forKey: Key.weDisabled)
             EventLog.write("眠らせない設定（disablesleep 1）を入れた")
@@ -177,7 +178,8 @@ final class AppModel {
         }
         lastOnAC = power.onAC
 
-        let closed = Lid.isClosed() == true
+        // 読めないときは前の値を保つ（誤って「開けた」扱いにしない）
+        let closed = Lid.isClosed() ?? lidClosed
         if closed != lidClosed {
             EventLog.write("フタを\(closed ? "閉じた" : "開けた")（\(EventLog.describe(power))）")
             lidClosed = closed
