@@ -77,12 +77,6 @@ final class AppModel {
         return text
     }
 
-    var lidText: String? {
-        guard isOn else { return nil }
-        guard keepWithLidClosed, lidClosed else { return nil }
-        return "フタを閉じています。熱と電池が危なくなったら切って眠ります"
-    }
-
     var launchAtLogin: Bool {
         get { SMAppService.mainApp.status == .enabled }
         set {
@@ -103,6 +97,17 @@ final class AppModel {
     func refresh() {
         power = Power.read()
         lidReady = SleepSwitch.isReady()
+    }
+
+    static let restoreFailedMessage =
+        "フタを閉じたときの設定を元に戻せませんでした。15秒ごとにやり直します。急ぐときは、ターミナルで次を打ってください：sudo pmset -a disablesleep 0"
+
+    /// 「あと 1時間5分」のような残り時間
+    static func remaining(until end: Date, now: Date = Date()) -> String {
+        let minutes = max(0, Int((end.timeIntervalSince(now) / 60).rounded(.up)))
+        if minutes < 60 { return "あと \(minutes)分" }
+        let h = minutes / 60, m = minutes % 60
+        return m == 0 ? "あと \(h)時間" : "あと \(h)時間\(m)分"
     }
 
     static func clock(_ date: Date) -> String {
@@ -179,6 +184,7 @@ final class AppModel {
         if SleepSwitch.set(disabled: false) {
             defaults.set(false, forKey: Key.weDisabled)
             loggedRestoreFailure = false
+            if message == Self.restoreFailedMessage { message = nil }
             EventLog.write("眠らせない設定（disablesleep 0）を戻した")
             return true
         }
@@ -186,7 +192,7 @@ final class AppModel {
             EventLog.write("眠らせない設定（disablesleep 0）を戻せなかった（15秒ごとにやり直す）")
             loggedRestoreFailure = true
         }
-        message = "眠らせない設定を戻せませんでした。ターミナルで sudo pmset -a disablesleep 0"
+        message = Self.restoreFailedMessage
         return false
     }
 
