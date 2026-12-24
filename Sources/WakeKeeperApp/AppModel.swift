@@ -13,6 +13,10 @@ final class AppModel {
     private(set) var lidClosed = false
     private(set) var lidReady = false
     private(set) var message: String?
+    /// いまの電源と熱（画面に出す。開いたときと15秒ごとに読み直す）
+    private(set) var power: PowerReading?
+    /// 最後に自動で切った理由（画面で「なぜ止まったか」を見せる）
+    private(set) var lastSafetyStop: String?
 
     // 設定（UserDefaults に残す）
     var keepWithLidClosed: Bool {
@@ -73,12 +77,6 @@ final class AppModel {
         return text
     }
 
-    var lidText: String? {
-        guard isOn else { return nil }
-        guard keepWithLidClosed, lidClosed else { return nil }
-        return "フタを閉じています。熱と電池が危なくなったら切って眠ります"
-    }
-
     var launchAtLogin: Bool {
         get { SMAppService.mainApp.status == .enabled }
         set {
@@ -92,7 +90,27 @@ final class AppModel {
         }
     }
 
-    private static func clock(_ date: Date) -> String {
+    /// 電源と熱を短く（例：「電池 63%・熱 ふつう」）
+    var powerText: String? { power.map(EventLog.describe) }
+
+    /// パネルを開いたときに電源と熱を読み直す
+    func refresh() {
+        power = Power.read()
+        lidReady = SleepSwitch.isReady()
+    }
+
+    static let restoreFailedMessage =
+        "フタを閉じたときの設定を元に戻せませんでした。15秒ごとにやり直します。急ぐときは、ターミナルで次を打ってください：sudo pmset -a disablesleep 0"
+
+    /// 「あと 1時間5分」のような残り時間
+    static func remaining(until end: Date, now: Date = Date()) -> String {
+        let minutes = max(0, Int((end.timeIntervalSince(now) / 60).rounded(.up)))
+        if minutes < 60 { return "あと \(minutes)分" }
+        let h = minutes / 60, m = minutes % 60
+        return m == 0 ? "あと \(h)時間" : "あと \(h)時間\(m)分"
+    }
+
+    static func clock(_ date: Date) -> String {
         let f = DateFormatter()
         f.dateFormat = "H:mm"
         return f.string(from: date)
@@ -111,6 +129,7 @@ final class AppModel {
         lidClosed = Lid.isClosed() == true
         drain = DrainTracker()
         message = nil
+        lastSafetyStop = nil
         let until = endAt.map { "\(Self.clock($0)) まで" } ?? "ずっと"
         let power = EventLog.describe(Power.read())
         EventLog.write("入：\(until)（\(power)）")
@@ -126,7 +145,7 @@ final class AppModel {
         restoreSleep()
     }
 
-    /// 「フタを閉じても起こしておく」の準備（管理者のパスワードを1回聞く）。
+    /// 「フタを閉じても眠らせない」の準備（管理者のパスワードを1回聞く）。
     func setUpLid() {
         lidReady = SleepSwitch.install()
         message = lidReady ? nil : "準備できませんでした（パスワードの入力をやめた、など）"
@@ -144,7 +163,7 @@ final class AppModel {
     private func applyLidSwitch() {
         guard isOn, keepWithLidClosed else { restoreSleep(); return }
         guard lidReady else {
-            message = "「フタを閉じても起こしておく」は、準備がまだです"
+            message = "「フタを閉じても眠らせない」は、準備がまだです"
             return
         }
         // 入れたつもりでも、手で 0 に戻されていれば入れ直す
@@ -165,6 +184,7 @@ final class AppModel {
         if SleepSwitch.set(disabled: false) {
             defaults.set(false, forKey: Key.weDisabled)
             loggedRestoreFailure = false
+            if message == Self.restoreFailedMessage { message = nil }
             EventLog.write("眠らせない設定（disablesleep 0）を戻した")
             return true
         }
@@ -172,7 +192,7 @@ final class AppModel {
             EventLog.write("眠らせない設定（disablesleep 0）を戻せなかった（15秒ごとにやり直す）")
             loggedRestoreFailure = true
         }
-        message = "眠らせない設定を戻せませんでした。ターミナルで sudo pmset -a disablesleep 0"
+        message = Self.restoreFailedMessage
         return false
     }
 
@@ -188,9 +208,12 @@ final class AppModel {
     }
 
     private func tick() {
-        guard isOn else { retryRestore(); return }
+        guard isOn else { power = Power.read(); retryRestore(); return }
         let now = Date()
         let power = Power.read()
+        self.power = power
+        // 入のまま「フタ」を切ったときに戻せていなければ、やり直す
+        if !keepWithLidClosed, defaults.bool(forKey: Key.weDisabled) { restoreSleep() }
         drain.add(power, at: now, window: limits.drainWindow)
         if let last = lastOnAC, last != power.onAC {
             EventLog.write("電源：\(power.onAC ? "AC につないだ" : "電池に切り替わった")（\(EventLog.describe(power))）")
@@ -219,7 +242,7 @@ final class AppModel {
             let drop = drain.dropInWindow
             stop(reason: "\(reason.label)（\(EventLog.describe(power))・"
                 + "直近\(Int(limits.drainWindow / 60))分で \(drop)% 減）")
-            message = "\(reason.label)ので、スリープ止めを切りました"
+            lastSafetyStop = "\(reason.label)ため、\(Self.clock(now)) に自動で止めました"
             if lidClosed {
                 EventLog.write("眠らせた（pmset sleepnow）")
                 SleepSwitch.sleepNow()
