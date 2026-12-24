@@ -1,10 +1,16 @@
+<img src="assets/icon-1024.png" width="96" align="right" alt="WakeKeeper のアイコン">
+
 # WakeKeeper
 
-Mac を眠らせないための、メニューバーのアプリ（個人用）。
+Mac を眠らせないための、メニューバーのアプリ。
+
+- 動く環境：macOS 14 以降
+- 配布：ソースだけ（自分でビルドして使う。下の「作り方」）
+
 
 - ふだんは Mac を起こしたままにする。フタを閉じても眠らせない
 - 熱が高い・電池が危ないときだけ、自分で切る
-- ネットの接続には触らない（接続は TetherKeeper の役目）
+- ネットの接続には触らない（接続は [NetKeeper](https://github.com/dai10512/net-keeper) の役目）
 
 ## ひと目で
 
@@ -119,3 +125,7 @@ swift test
 scripts/build-app.sh --install
 open ~/Applications/WakeKeeper.app
 ```
+
+## ライセンス
+
+[MIT](LICENSE)。無保証。電源まわりの設定（`pmset`・sudoers）を変えるので、中身を読んでから使ってください。
