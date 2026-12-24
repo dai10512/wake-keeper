@@ -2,17 +2,20 @@ import SwiftUI
 import WakeCore
 
 /// メニューバーに常駐するアプリ。Dock には出さない（Info.plist の LSUIElement）。
+/// メニューの項目に詰め込まず、説明つきの小さなパネルを開く。
 @main
 struct WakeKeeperApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {
         MenuBarExtra {
-            MenuView(model: model)
+            PanelView(model: model)
         } label: {
-            Image(systemName: model.isOn ? "cup.and.saucer.fill" : "cup.and.saucer")
+            // 形で見分けられるように、入はカップ、切は月にする
+            Image(systemName: model.isOn ? "cup.and.saucer.fill" : "moon.zzz")
                 .accessibilityLabel("WakeKeeper: \(model.statusText)")
         }
+        .menuBarExtraStyle(.window)
 
         Settings {
             SettingsView(model: model)
@@ -20,91 +23,247 @@ struct WakeKeeperApp: App {
     }
 }
 
-struct MenuView: View {
+// MARK: - パネル
+
+struct PanelView: View {
     @Bindable var model: AppModel
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        Text(model.statusText)
-        if let lid = model.lidText { Text(lid) }
-        if let message = model.message { Text("⚠️ \(message)") }
-        Divider()
+        VStack(alignment: .leading, spacing: 14) {
+            StatusCard(model: model)
 
-        Menu(model.isOn ? "時間を変える" : "スリープを止める") {
-            ForEach(AppModel.durationChoices, id: \.0) { title, seconds in
-                Button(title) { model.start(for: seconds) }
+            if let message = model.message {
+                Label {
+                    Text(message).textSelection(.enabled)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                }
+                .font(.callout)
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
             }
-        }
-        if model.isOn {
-            Button("スリープ止めをやめる") { model.stop() }
-        }
-        Divider()
 
-        if model.lidReady {
-            Toggle("フタを閉じても起こしておく", isOn: $model.keepWithLidClosed)
-        } else {
-            Button("フタを閉じても起こしておく（準備する…）") {
-                model.setUpLid()
-                if model.lidReady { model.keepWithLidClosed = true }
-            }
-        }
-        Picker("フタを閉じてから切るまで", selection: $model.lidMinutes) {
-            ForEach(AppModel.lidChoices, id: \.self) { m in
-                Text(Self.label(m)).tag(m)
-            }
-            if !AppModel.lidChoices.contains(model.lidMinutes) {
-                Text("\(Self.label(model.lidMinutes))（自分で決めた時間）").tag(model.lidMinutes)
-            }
-        }
-        Toggle("画面も消さない", isOn: $model.keepDisplayOn)
-        Divider()
+            DurationSection(model: model)
 
-        Toggle("ログイン時に起動", isOn: $model.launchAtLogin)
-        SettingsLink { Text("設定…（時間を自分で決める）") }
-        Button("WakeKeeper を終了") { NSApplication.shared.terminate(nil) }
-    }
+            Divider()
 
-    static func label(_ minutes: Int) -> String {
-        if minutes % 60 == 0 { return "\(minutes / 60)時間" }
-        if minutes > 60 { return "\(minutes / 60)時間\(minutes % 60)分" }
-        return "\(minutes)分"
+            OptionRow(
+                title: "フタを閉じても眠らせない",
+                detail: model.lidReady
+                    ? "ふだんはフタを閉じると眠ります。入れると、時間を選んで始めた間は、閉じても動き続けます。"
+                    : "ふだんはフタを閉じると眠ります。入れると、時間を選んで始めた間は、閉じても動き続けます。初めて入れるときに管理者のパスワードを聞きます（Mac のスリープの設定を、このアプリが切り替えられるようにするため）。",
+                isOn: Binding(
+                    get: { model.keepWithLidClosed },
+                    set: { on in
+                        if on && !model.lidReady {
+                            model.setUpLid()
+                            if model.lidReady { model.keepWithLidClosed = true }
+                        } else {
+                            model.keepWithLidClosed = on
+                        }
+                    }))
+
+            OptionRow(
+                title: "画面も明るいままにする",
+                detail: "入れると、画面も消えません。切ると、Mac は動いたまま、画面だけ設定どおりに暗くなります。",
+                isOn: $model.keepDisplayOn)
+
+            Label {
+                Text(SafetyCopy.summary)
+            } icon: {
+                Image(systemName: "shield.lefthalf.filled")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle("Mac にログインしたら WakeKeeper を起動", isOn: Binding(
+                    get: { model.launchAtLogin },
+                    set: { model.launchAtLogin = $0 }))
+                    .toggleStyle(.checkbox)
+                HStack {
+                    Button("設定と詳しい説明…") {
+                        NSApp.activate(ignoringOtherApps: true)
+                        openSettings()
+                    }
+                    Spacer()
+                    Button("終了") { NSApplication.shared.terminate(nil) }
+                        .help("終了している間は、Mac はいつもの設定どおりに眠ります。眠らせない時間が残っていれば、次に起動したときに続きから始めます")
+                }
+            }
+            .font(.callout)
+            .controlSize(.small)
+        }
+        .padding(16)
+        .frame(width: 340)
+        .onAppear { model.refresh() }
     }
 }
 
+/// いまの状態を、ひと目でわかる形で出す。
+struct StatusCard: View {
+    let model: AppModel
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: model.isOn ? "cup.and.saucer.fill" : "moon.zzz")
+                .font(.system(size: 26))
+                .foregroundStyle(model.isOn ? Color.accentColor : .secondary)
+                .frame(width: 34)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(model.isOn ? "Mac を眠らせないでいます" : "Mac はふつうに眠ります")
+                    .font(.headline)
+                detail
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let power = model.powerText {
+                    Text("いまの電源：\(power)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    @ViewBuilder private var detail: some View {
+        if model.isOn {
+            if let endAt = model.endAt {
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    Text("\(AppModel.clock(endAt)) まで（\(AppModel.remaining(until: endAt, now: context.date))）。過ぎたら眠らせるのをやめます。フタが閉じていれば、そのまま眠ります。")
+                }
+            } else {
+                Text("止めるまでずっと。熱や電池が危なくなったときは、自動で止まります。")
+            }
+            if model.keepWithLidClosed {
+                Text("フタを閉じても眠りません。")
+            }
+        } else if let stopped = model.lastSafetyStop {
+            Text(stopped + "。落ち着いたら、もう一度時間を選んでください。")
+        } else {
+            Text("いつもの設定どおりに眠ります。下で時間を選ぶと、その間は眠らせません。")
+        }
+    }
+}
+
+/// 時間を選ぶところ。押した瞬間に始まる。
+struct DurationSection: View {
+    let model: AppModel
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 3)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(model.isOn ? "時間を変える" : "どのくらい眠らせないでおく？")
+                .font(.subheadline.weight(.semibold))
+            LazyVGrid(columns: columns, spacing: 6) {
+                ForEach(AppModel.durationChoices, id: \.0) { title, seconds in
+                    Button { model.start(for: seconds) } label: {
+                        Text(title)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+            Text(model.isOn
+                 ? "選び直すと、今からその時間に変わります（「ずっと」なら止めるまで）。"
+                 : "押すとすぐ始まります。時間が過ぎると、自動でふつうに戻ります。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if model.isOn {
+                Button(role: .destructive) { model.stop() } label: {
+                    Text("いますぐ止める").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.red)
+            }
+        }
+    }
+}
+
+/// 見出しと説明つきのスイッチ。
+struct OptionRow: View {
+    let title: String
+    let detail: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .toggleStyle(.switch)
+        .controlSize(.small)
+    }
+}
+
+/// 自動で止まる条件の文。数字は `SafetyLimits` から作る（値を変えても文がずれないように）。
+enum SafetyCopy {
+    static let limits = SafetyLimits()
+    static var minutes: Int { Int(limits.drainWindow / 60) }
+
+    static var summary: String {
+        "本体が熱い・電池が \(limits.lowBatteryPercent)% 未満・\(minutes)分で \(limits.drainPercent)% 以上減った、のどれかになると自動で止まります（電源につないでいるときは熱だけ）。"
+    }
+
+    static var conditions: [String] {
+        ["本体が熱い（macOS の判定で「\(limits.heat.label)」以上）",
+         "電池の残りが \(limits.lowBatteryPercent)% 未満",
+         "電池が \(minutes)分で \(limits.drainPercent)% 以上減った"]
+    }
+
+    static let note = "電源につないでいるときは、熱だけを見ます。フタが閉じていれば、そのまま眠らせます。自動では再開しないので、落ち着いたらもう一度時間を選んでください。"
+}
+
+// MARK: - 設定
+
 struct SettingsView: View {
     @Bindable var model: AppModel
-    @State private var text = ""
 
     var body: some View {
         Form {
-            Section("フタを閉じてから切るまで") {
-                HStack {
-                    TextField("分", text: $text)
-                        .frame(width: 70)
-                        .onSubmit(apply)
-                    Text("分")
-                    Button("決める", action: apply)
-                }
-                Text("今：\(MenuView.label(model.lidMinutes))（1分〜24時間）")
-                    .foregroundStyle(.secondary)
+            Section("このアプリでできること") {
+                Text("メニューバーの月（切）・カップ（入）のアイコンを押して、Mac を眠らせない時間を選びます。時間が過ぎるか、「いますぐ止める」を押すと、いつもの設定どおりに眠るようになります。")
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Section("フタを閉じても起こしておく") {
+            Section("安全のため自動で止まるとき") {
+                ForEach(SafetyCopy.conditions, id: \.self) { Text("・\($0)") }
+                Text(SafetyCopy.note)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Section("フタを閉じても眠らせない") {
                 if model.lidReady {
-                    Text("準備済み（\(SleepSwitch.sudoersPath)）")
-                    Button("準備を取り消す…") { model.removeLidSetup() }
+                    Text("準備済みです。パスワードなしで、フタを閉じたときのスリープの設定を切り替えられます。")
+                    Text(SleepSwitch.sudoersPath).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    Button("準備を取り消す…（パスワードを聞きます）") { model.removeLidSetup() }
                 } else {
-                    Text("準備がまだです。管理者のパスワードを1回だけ聞きます。")
+                    Text("準備がまだです。管理者のパスワードを1回だけ聞き、このアプリが「フタを閉じたときに眠らせない」設定だけを切り替えられるようにします。")
+                        .fixedSize(horizontal: false, vertical: true)
                     Button("準備する…") { model.setUpLid() }
                 }
             }
+            Section("記録") {
+                Text("いつ始めて、いつ・なぜ止めたかを残しています。パスワードやネットワーク名は書きません。")
+                Button("記録を開く") { NSWorkspace.shared.open(EventLog.url) }
+                    .disabled(!FileManager.default.fileExists(atPath: EventLog.url.path))
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 380)
-        .onAppear { text = String(model.lidMinutes) }
-    }
-
-    private func apply() {
-        guard let m = Int(text.trimmingCharacters(in: .whitespaces)) else { return }
-        model.lidMinutes = WakePolicy.clampLidMinutes(m)
-        text = String(model.lidMinutes)
+        .frame(width: 440)
     }
 }
