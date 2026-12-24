@@ -10,6 +10,8 @@ final class AppModel {
     // 画面に出す状態
     private(set) var isOn = false
     private(set) var endAt: Date?
+    /// いま選ばれている長さ（nil は「ずっと」。画面でどのボタンを選んだかを見せる）
+    private(set) var chosen: TimeInterval?
     private(set) var lidClosed = false
     private(set) var lidReady = false
     private(set) var message: String?
@@ -41,6 +43,8 @@ final class AppModel {
         /// スリープ止めの入・切と期限（入れ替え・再起動・ログインのあとも続けるため）
         static let isOn = "isOn"
         static let endAt = "endAt"
+        /// 選んだ長さ（画面でどのボタンを選んだかを、起動し直しても見せるため）
+        static let chosen = "chosen"
     }
 
     private let defaults = UserDefaults.standard
@@ -61,7 +65,9 @@ final class AppModel {
         // 前回「入」のまま終わっていたら、同じ期限で続ける（期限が過ぎていれば「切」）
         let savedEnd = (defaults.object(forKey: Key.endAt) as? Double).map(Date.init(timeIntervalSince1970:))
         switch WakePolicy.resume(wasOn: defaults.bool(forKey: Key.isOn), endAt: savedEnd, now: Date()) {
-        case .on(let end): start(until: end, resumed: true)
+        case .on(let end):
+            start(until: end, length: end == nil ? nil : defaults.object(forKey: Key.chosen) as? Double,
+                  resumed: true)
         case .off: saveOn()
         }
         // 「切」で始めるのに、眠らせない設定が残っていれば戻す
@@ -87,17 +93,19 @@ final class AppModel {
         return text
     }
 
-    var launchAtLogin: Bool {
-        get { SMAppService.mainApp.status == .enabled }
-        set {
-            do {
-                if newValue { try SMAppService.mainApp.register() }
-                else { try SMAppService.mainApp.unregister() }
-                message = nil
-            } catch {
-                message = "ログイン時の起動を変えられませんでした"
-            }
+    /// ログイン時に起動するか。SMAppService の値は Observation で追えないので、
+    /// 持っておいて、変えたあとと開いたときに読み直す（チェックが画面に出ない不具合の対策）。
+    private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
+
+    func setLaunchAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() }
+            else { try SMAppService.mainApp.unregister() }
+            message = nil
+        } catch {
+            message = "ログイン時の起動を変えられませんでした"
         }
+        launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
     /// 電源と熱を短く（例：「電池 63%・熱 ふつう」）
@@ -107,6 +115,7 @@ final class AppModel {
     func refresh() {
         power = Power.read()
         lidReady = SleepSwitch.isReady()
+        launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
     static let restoreFailedMessage =
@@ -130,16 +139,17 @@ final class AppModel {
 
     /// スリープ止めを入れる。`seconds` が nil なら「ずっと」。
     func start(for seconds: TimeInterval?) {
-        start(until: seconds.map { Date().addingTimeInterval($0) }, resumed: false)
+        start(until: seconds.map { Date().addingTimeInterval($0) }, length: seconds, resumed: false)
     }
 
     /// スリープ止めを入れる。`end` が nil なら「ずっと」。`resumed` は起動時に前回の続きを始めるとき。
-    private func start(until end: Date?, resumed: Bool) {
+    private func start(until end: Date?, length: TimeInterval?, resumed: Bool) {
         guard assertion.hold(keepDisplayOn: keepDisplayOn) else {
             message = "スリープ止めを入れられませんでした"
             return
         }
         isOn = true
+        chosen = length
         endAt = end
         lidClosed = Lid.isClosed() == true
         drain = DrainTracker()
@@ -174,6 +184,8 @@ final class AppModel {
         defaults.set(isOn, forKey: Key.isOn)
         if let endAt { defaults.set(endAt.timeIntervalSince1970, forKey: Key.endAt) }
         else { defaults.removeObject(forKey: Key.endAt) }
+        if let chosen { defaults.set(chosen, forKey: Key.chosen) }
+        else { defaults.removeObject(forKey: Key.chosen) }
     }
 
     /// 「フタを閉じても眠らせない」の準備（管理者のパスワードを1回聞く）。

@@ -83,7 +83,7 @@ struct PanelView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Toggle("Mac にログインしたら WakeKeeper を起動", isOn: Binding(
                     get: { model.launchAtLogin },
-                    set: { model.launchAtLogin = $0 }))
+                    set: { model.setLaunchAtLogin($0) }))
                     .toggleStyle(.checkbox)
                 HStack {
                     Button("設定と詳しい説明…") {
@@ -161,16 +161,22 @@ struct DurationSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(model.isOn ? "時間を変える" : "どのくらい眠らせないでおく？")
+            Text(model.isOn ? "時間を変える（いま：\(currentTitle)）" : "どのくらい眠らせないでおく？")
                 .font(.subheadline.weight(.semibold))
             LazyVGrid(columns: columns, spacing: 6) {
                 ForEach(AppModel.durationChoices, id: \.0) { title, seconds in
+                    let selected = model.isOn && model.chosen == seconds
                     Button { model.start(for: seconds) } label: {
-                        Text(title)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity)
+                        HStack(spacing: 3) {
+                            if selected { Image(systemName: "checkmark") }
+                            Text(title).lineLimit(1)
+                        }
+                        .fontWeight(selected ? .semibold : .regular)
+                        .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
+                    .tint(selected ? .accentColor : nil)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
             Text(model.isOn
@@ -180,13 +186,17 @@ struct DurationSection: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if model.isOn {
-                Button(role: .destructive) { model.stop() } label: {
+                Button { model.stop() } label: {
                     Text("いますぐ止める").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.red)
             }
         }
+    }
+
+    /// いま選ばれている長さの名前（「4時間」「ずっと」）
+    private var currentTitle: String {
+        AppModel.durationChoices.first { $0.1 == model.chosen }?.0 ?? "ずっと"
     }
 }
 
