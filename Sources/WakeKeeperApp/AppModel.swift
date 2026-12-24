@@ -20,7 +20,9 @@ final class AppModel {
     private(set) var lidReady = false
     private(set) var message: String?
     /// いまの電源と熱（画面に出す。開いたときと15秒ごとに読み直す）
-    private(set) var power: PowerReading?
+    private(set) var power: PowerReading? {
+        didSet { if let power { steam.setOnBattery(!power.onAC) } }
+    }
     /// 最後に自動で切った理由（画面で「なぜ止まったか」を見せる）
     private(set) var lastSafetyStop: String?
 

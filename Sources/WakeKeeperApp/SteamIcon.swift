@@ -2,19 +2,31 @@ import AppKit
 import Observation
 
 /// メニューバーのコーヒーの絵。入の間は湯気をゆらし、ひと目で入とわかるようにする。
-/// - 絵は湯気の位相をずらしたコマを先に作っておき、タイマーで差し替えるだけにする（負担を小さくする）
+/// - 絵は湯気の位相をずらしたコマをビットマップで先に作っておき、タイマーで差し替えるだけにする
+/// - メニューバーの描き直しは1回およそ10ms かかるため、コマは0.5秒ごとにとどめる（CPU 2〜3%）
+/// - 電池で動いている間も止める（電池の減りを抑えるためのアプリなので）
 /// - 「視差効果を減らす」がオンのときは動かさず、湯気つきの止まった絵にする（切の月とは形で見分けられる）
 @Observable
 final class SteamAnimator {
     /// 1周のコマ数と、1コマの長さ。1周 = frameCount × interval 秒
-    static let frameCount = 8
-    static let interval: TimeInterval = 0.25
+    static let frameCount = 6
+    static let interval: TimeInterval = 0.5
 
     private(set) var frame = 0
-    private(set) var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    private(set) var reduceMotion = SteamAnimator.systemReduceMotion
+
+    /// 「視差効果を減らす」がオンか。負荷を測るときだけ、起動引数
+    /// `-debugIgnoreReduceMotion YES` で無視できる（設定は書き換えない）
+    private static var systemReduceMotion: Bool {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            && !UserDefaults.standard.bool(forKey: "debugIgnoreReduceMotion")
+    }
 
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var wantsRunning = false
+    @ObservationIgnored private var onBattery = false
+    /// いま湯気を動かしているか
+    private(set) var animating = false
     @ObservationIgnored private var observer: NSObjectProtocol?
 
     init() {
@@ -23,7 +35,7 @@ final class SteamAnimator {
             object: nil, queue: .main
         ) { [weak self] _ in
             guard let self else { return }
-            self.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            self.reduceMotion = Self.systemReduceMotion
             self.apply()
         }
     }
@@ -39,13 +51,20 @@ final class SteamAnimator {
         apply()
     }
 
+    /// 電源が変わったときに呼ぶ
+    func setOnBattery(_ battery: Bool) {
+        guard battery != onBattery else { return }
+        onBattery = battery
+        apply()
+    }
+
     /// いま出す絵
     var image: NSImage {
-        reduceMotion ? SteamIcon.still : SteamIcon.frames[frame]
+        animating ? SteamIcon.frames[frame] : SteamIcon.still
     }
 
     private func apply() {
-        let shouldRun = wantsRunning && !reduceMotion
+        let shouldRun = wantsRunning && !reduceMotion && !onBattery
         if shouldRun, timer == nil {
             let t = Timer(timeInterval: Self.interval, repeats: true) { [weak self] _ in
                 guard let self else { return }
@@ -54,10 +73,12 @@ final class SteamAnimator {
             t.tolerance = Self.interval / 2   // まとめて起こせるようにして、電池への負担を減らす
             RunLoop.main.add(t, forMode: .common)
             timer = t
+            animating = true
         } else if !shouldRun, let t = timer {
             t.invalidate()
             timer = nil
             frame = 0
+            animating = false
         }
     }
 }
@@ -67,11 +88,30 @@ enum SteamIcon {
     static let size = NSSize(width: 18, height: 18)
 
     static let frames: [NSImage] = (0..<SteamAnimator.frameCount).map {
-        make(phase: Double($0) / Double(SteamAnimator.frameCount))
+        rasterize(make(phase: Double($0) / Double(SteamAnimator.frameCount)))
     }
 
     /// 動かさないときの絵。湯気は見えるように出す
-    static let still: NSImage = make(phase: 0)
+    static let still: NSImage = rasterize(make(phase: 0))
+
+    /// 毎コマ線を描き直さないよう、1倍・2倍のビットマップにしておく
+    static func rasterize(_ vector: NSImage) -> NSImage {
+        let image = NSImage(size: size)
+        for scale in [1, 2] {
+            guard let rep = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(size.width) * scale, pixelsHigh: Int(size.height) * scale,
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { continue }
+            rep.size = size
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            vector.draw(in: NSRect(origin: .zero, size: size))
+            NSGraphicsContext.restoreGraphicsState()
+            image.addRepresentation(rep)
+        }
+        image.isTemplate = true
+        return image
+    }
 
     /// phase は 0〜1。湯気の波を上へ流す
     static func make(phase: Double) -> NSImage {
