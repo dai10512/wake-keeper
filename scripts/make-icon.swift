@@ -1,6 +1,7 @@
 // ロゴを描き、assets/ に PNG（1024）と AppIcon.icns を作る。
 //   swift scripts/make-icon.swift
-// 図柄：朝焼けの色の角丸の中に、開いた目（起きている）。
+// 図柄：朝焼けの色の角丸の中に、ソーサーに載ったコーヒー（メニューバーの「入」のアイコンと同じ題材）。
+// SF Symbols は、そのままでも似せた絵でもアプリのアイコンに使えない決まりなので、カップは自分で描く。
 import AppKit
 import Foundation
 
@@ -25,7 +26,7 @@ func draw(size: Int) -> Data {
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: NSColor.black.withAlphaComponent(0.3).cgColor)
     ctx.addPath(rounded)
-    ctx.setFillColor(NSColor.black.cgColor)
+    ctx.setFillColor(NSColor(red: 0.93, green: 0.5, blue: 0.34, alpha: 1).cgColor) // 黒だと角のふちに黒い線が出る
     ctx.fillPath()
     ctx.restoreGState()
 
@@ -40,32 +41,61 @@ func draw(size: Int) -> Data {
     ctx.restoreGState()
 
     let white = NSColor.white.cgColor
+    let shade = NSColor(red: 0.97, green: 0.89, blue: 0.84, alpha: 1).cgColor
+    let coffee = NSColor(red: 0.36, green: 0.19, blue: 0.13, alpha: 1).cgColor
     ctx.setLineCap(.round)
     ctx.setLineJoin(.round)
     ctx.setStrokeColor(white)
-    ctx.setFillColor(white)
 
-    // 開いた目（起きている）
-    let left = CGPoint(x: 222, y: 470), right = CGPoint(x: 802, y: 470)
-    ctx.setLineWidth(54)
-    ctx.move(to: left)
-    ctx.addQuadCurve(to: right, control: CGPoint(x: 512, y: 470 + 330))
-    ctx.addQuadCurve(to: left, control: CGPoint(x: 512, y: 470 - 330))
-    ctx.closePath()
-    ctx.strokePath()
-    ctx.fillEllipse(in: CGRect(x: 512 - 92, y: 470 - 92, width: 184, height: 184))
-
-    // まつ毛の代わりの3本の線（ぱっちり）
-    ctx.setAlpha(0.6)
-    ctx.setLineWidth(40)
-    for degrees: CGFloat in [60, 90, 120] {
-        let a = degrees * .pi / 180
-        let c = CGPoint(x: 512, y: 430)
-        ctx.move(to: CGPoint(x: c.x + 300 * cos(a), y: c.y + 300 * sin(a)))
-        ctx.addLine(to: CGPoint(x: c.x + 370 * cos(a), y: c.y + 370 * sin(a)))
-        ctx.strokePath()
+    func fillEllipse(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ color: CGColor) {
+        ctx.setFillColor(color)
+        ctx.fillEllipse(in: CGRect(x: x - rx, y: y - ry, width: rx * 2, height: ry * 2))
     }
-    ctx.setAlpha(1)
+
+    // 小さいサイズは、つぶれないように湯気を省いてカップを大きくする
+    let small = size <= 32
+    let scale: CGFloat = small ? 1.14 : 1
+    ctx.translateBy(x: 512 - scale * 512, y: small ? 512 - scale * 440 : -22)
+    ctx.scaleBy(x: scale, y: scale)
+
+    // 受け皿（ふち・面・カップの影）
+    fillEllipse(512, 284, 292, 60, shade)
+    ctx.fill(CGRect(x: 220, y: 284, width: 584, height: 16))
+    fillEllipse(512, 300, 292, 60, white)
+    fillEllipse(490, 304, 150, 28, shade)
+
+    // 取っ手
+    ctx.setLineWidth(small ? 52 : 42)
+    ctx.move(to: CGPoint(x: 668, y: 548))
+    ctx.addCurve(to: CGPoint(x: 622, y: 404), control1: CGPoint(x: 812, y: 580), control2: CGPoint(x: 800, y: 392))
+    ctx.strokePath()
+
+    // カップ（胴・口・コーヒー）
+    ctx.setFillColor(white)
+    ctx.move(to: CGPoint(x: 278, y: 590))
+    ctx.addCurve(to: CGPoint(x: 420, y: 306), control1: CGPoint(x: 284, y: 430), control2: CGPoint(x: 340, y: 306))
+    ctx.addLine(to: CGPoint(x: 560, y: 306))
+    ctx.addCurve(to: CGPoint(x: 702, y: 590), control1: CGPoint(x: 640, y: 306), control2: CGPoint(x: 696, y: 430))
+    ctx.closePath()
+    ctx.fillPath()
+    fillEllipse(490, 590, 212, 58, white)
+    if small {
+        fillEllipse(490, 586, 170, 38, coffee)
+    } else {
+        fillEllipse(490, 588, 180, 40, coffee)
+    }
+
+    // 湯気
+    if !small {
+        ctx.setAlpha(0.85)
+        ctx.setLineWidth(30)
+        for (x, y, h): (CGFloat, CGFloat, CGFloat) in [(400, 690, 110), (490, 700, 140), (580, 690, 110)] {
+            ctx.move(to: CGPoint(x: x, y: y))
+            ctx.addCurve(to: CGPoint(x: x, y: y + h), control1: CGPoint(x: x - 50, y: y + h * 0.42), control2: CGPoint(x: x + 50, y: y + h * 0.58))
+            ctx.strokePath()
+        }
+        ctx.setAlpha(1)
+    }
 
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
