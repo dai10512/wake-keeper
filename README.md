@@ -5,11 +5,53 @@
 Mac を眠らせないための、メニューバーのアプリ。
 
 - 動く環境：macOS 14 以降
-- 配布：ソースだけ（自分でビルドして使う。下の「作り方」）
+- 配布：ソースだけ（自分でビルドして使う。下の「インストール」）
 
 - ふだんは Mac を起こしたままにする。フタを閉じても眠らせない
 - 熱が高い・電池が危ないときだけ、自分で切る
 - ネットの接続には触らない（接続は [NetKeeper](https://github.com/dai10512/net-keeper) の役目）
+
+## NetKeeper と2つで使う：カバンや車の中の Mac を、iPhone から動かす
+
+NetKeeper と WakeKeeper を両方入れておくと、Mac がどこにあっても「ネットにつながって、起きている」状態を保てる。カバンや車の中に入れたままの Mac に、iPhone から Claude（Duet）や Claude Code の Remote Control で話しかけて、作業させられる。
+
+| アプリ | 役目 |
+|---|---|
+| [NetKeeper](https://github.com/dai10512/net-keeper) | ネットにつなぎ続ける。どこにもつながっていなければ、iPhone のテザリングにつなぎ直す |
+| [WakeKeeper](https://github.com/dai10512/wake-keeper) | 眠らせない。フタを閉じても起こしておき、熱・電池が危ないときだけ自分で切る |
+
+```mermaid
+flowchart LR
+    P["iPhone<br>Claude（Duet）・Claude アプリ"] -- "テザリング<br>（車・出先）" --> M["カバン・車の中の Mac<br>Claude Code（Remote Control）"]
+    P -- "話しかける・指示を出す" --> M
+    NK["NetKeeper<br>つなぎ続ける"] -.-> M
+    WK["WakeKeeper<br>眠らせない"] -.-> M
+```
+
+| 場所 | ネット | Mac への指示 |
+|---|---|---|
+| 🚗 車（CarPlay） | CarPlay につなぐと iPhone がテザリングをオンにし、NetKeeper が自動でつなぐ | CarPlay から Claude（Duet）に話しかける |
+| 📍 出先 | iPhone でインターネット共有をオンにすると、自動でつながる | iPhone の Claude アプリから Claude Code に頼む |
+| 🏠 家 | 家の Wi-Fi（つながっていれば NetKeeper は何もしない） | 同じ |
+
+どの場所でも、Mac はフタを閉じたまま、カバンや車の中に置いておける。
+
+## インストール
+
+必要なもの：macOS 14 以降、Swift が使える Xcode またはコマンドラインツール（`xcode-select --install`）
+
+```sh
+git clone https://github.com/dai10512/wake-keeper.git
+cd wake-keeper
+scripts/build-app.sh --install   # ビルドして ~/Applications/WakeKeeper.app に置く
+open ~/Applications/WakeKeeper.app
+```
+
+- ビルドだけなら `scripts/build-app.sh`（`build/WakeKeeper.app` ができる）。署名は ad-hoc（自分の Mac で使う前提）
+- ログイン時に起動：メニューの「ログイン時に起動」をオンにする
+- 更新：`git pull` してから `scripts/build-app.sh --install` をもう一度（動いていれば止めて入れ替える）
+- フタを閉じても起こしておくには、初回だけメニューの「準備する…」で管理者のパスワードを1回入れる（下の「仕組み」）
+- 消すとき：設定の「準備を取り消す…」で `/etc/sudoers.d/wakekeeper` を消してから、アプリを終了して `~/Applications/WakeKeeper.app` を消す
 
 ## ひと目で
 
@@ -117,12 +159,10 @@ flowchart TD
 - 止めどきは WakeKeeper では持たない。頼むときに「何時まで」と決める
 - 手で戻すとき：`sudo pmset -a disablesleep 0`
 
-## 作り方
+## 試験
 
 ```sh
 swift test
-scripts/build-app.sh --install
-open ~/Applications/WakeKeeper.app
 ```
 
 ## ライセンス
