@@ -11,7 +11,16 @@ Mac を眠らせないための、メニューバーのアプリ。
 - 熱が高い・電池が危ないときだけ、自分で切る
 - ネットの接続には触らない（接続は [NetKeeper](https://github.com/dai10512/net-keeper) の役目）
 
-## NetKeeper と2つで使う：カバンや車の中の Mac を、iPhone から動かす
+## 2つで1セット：カバンの Mac に、声で仕事を頼む
+
+[NetKeeper](https://github.com/dai10512/net-keeper) が**ネットにつなぎ続け**、[WakeKeeper](https://github.com/dai10512/wake-keeper) が**眠らせない**。
+この2つがそろうと、Mac は家でも、カフェでも、カバンの中でも、車の中でも、起きたままネットにつながっている。
+
+だから、歩きながらでも運転しながらでも、iPhone の Claude（Duet）に**声で頼むだけ**で、カバンの中の Mac で Claude Code が開発を進めてくれる。Mac を開くのは、できたものを見るときだけでいい。
+
+<img src="docs/manga.png" width="860" alt="6コマの漫画。1：家の Wi-Fi で、Mac のフタを閉じて出かける。WakeKeeper が眠らせない。2：カバンを背負って歩きながら、声で続きを頼む。NetKeeper が iPhone のテザリングにつなぐ。3：カフェの Wi-Fi で Mac を開くと、もうできている。4：車では CarPlay から、声だけで次を頼む。5：そのころカバンの中で、Claude Code が作業している。熱や電池が危ないときは自分で切る。6：帰宅して、家の Wi-Fi に戻る">
+
+### しくみ
 
 NetKeeper と WakeKeeper を両方入れておくと、Mac がどこにあっても「ネットにつながって、起きている」状態を保てる。カバンや車の中に入れたままの Mac に、iPhone から Claude（Duet）や Claude Code の Remote Control で話しかけて、作業させられる。
 
@@ -22,7 +31,7 @@ NetKeeper と WakeKeeper を両方入れておくと、Mac がどこにあって
 
 ```mermaid
 flowchart LR
-    P["iPhone<br>Claude（Duet）・Claude アプリ"] -- "テザリング<br>（車・出先）" --> M["カバン・車の中の Mac<br>Claude Code（Remote Control）"]
+    P["iPhone<br>Claude（Duet）・Claude アプリ"] -- "テザリング<br>（持ち歩き・車）" --> M["カバン・車の中の Mac<br>Claude Code（Remote Control）"]
     P -- "話しかける・指示を出す" --> M
     NK["NetKeeper<br>つなぎ続ける"] -.-> M
     WK["WakeKeeper<br>眠らせない"] -.-> M
@@ -30,11 +39,12 @@ flowchart LR
 
 | 場所 | ネット | Mac への指示 |
 |---|---|---|
-| 🚗 車（CarPlay） | CarPlay につなぐと iPhone がテザリングをオンにし、NetKeeper が自動でつなぐ | CarPlay から Claude（Duet）に話しかける |
-| 📍 出先 | iPhone でインターネット共有をオンにすると、自動でつながる | iPhone の Claude アプリから Claude Code に頼む |
-| 🏠 家 | 家の Wi-Fi（つながっていれば NetKeeper は何もしない） | 同じ |
+| 🏠 家 | **Wi-Fi**。つながっていれば NetKeeper は何もしない | Claude（Duet）に話しかける。Claude アプリから Claude Code にも頼める |
+| 🎒 カバンで持ち歩き | **テザリング**。iPhone でインターネット共有をオンにすると、自動でつながる | 同じ |
+| ☕ カフェ | **Wi-Fi**。お店の Wi-Fi を選ぶ。つながっていれば NetKeeper は何もしない | 同じ |
+| 🚗 車（CarPlay） | **テザリング**。CarPlay につなぐと iPhone がテザリングをオンにし、NetKeeper が自動でつなぐ | CarPlay から Claude（Duet）に話しかける |
 
-どの場所でも、Mac はフタを閉じたまま、カバンや車の中に置いておける。
+移動中は、Mac のフタを閉じたまま、カバンや車の中に置いておける。運転中は、画面を触らず声だけで頼む。
 
 ## インストール
 
