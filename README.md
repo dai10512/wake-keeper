@@ -44,6 +44,9 @@ flowchart LR
 | ☕ カフェ | **Wi-Fi**。お店の Wi-Fi を選ぶ。つながっていれば NetKeeper は何もしない | 同じ |
 | 🚗 車（CarPlay） | **テザリング**。CarPlay につなぐと iPhone がテザリングをオンにし、NetKeeper が自動でつなぐ | CarPlay から Claude（Duet）に話しかける |
 
+**車で切れても、自動で戻る。** ワイヤレスの CarPlay は iPhone の Wi-Fi を使うので、つないだ瞬間にテザリングが切れることがある。
+そこで、iPhone のオートメーションがテザリングをオンにし直し、NetKeeper が Mac をつなぎ直す（[iPhone の設定](https://github.com/dai10512/net-keeper#carplay-につないだらテザリングをオン)）。この2つがそろって、車でも使える。
+
 移動中は、Mac のフタを閉じたまま、カバンや車の中に置いておける。運転中は、画面を触らず声だけで頼む。
 
 ## インストール
