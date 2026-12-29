@@ -13,50 +13,19 @@ Mac を眠らせないための、メニューバーのアプリ。
 
 ## 2つで1セット：カバンの Mac に、声で仕事を頼む
 
-**声で話す相手は Claude Duet、手を動かすのは Mac の Claude Code。この2つをつなぐと、歩きながらでも運転しながらでも、開発が進む。**
-
-```mermaid
-flowchart LR
-    Y(["🗣️ あなた<br>歩きながら・運転しながら"]) == "声で頼む" ==> D["📱 Claude Duet<br>iPhone・CarPlay<br>話を聞いて、仕事を渡す"]
-    D == "仕事を渡す" ==> C["💻 Claude Code<br>カバンの中の Mac<br>コードを書く・テストする"]
-    C -. "できたことを声で聞く" .-> D
-    NK["NetKeeper<br>ネットにつなぎ続ける"] --> C
-    WK["WakeKeeper<br>眠らせない"] --> C
-```
-
-ただし、Mac が眠ったり、ネットが切れたりすると、Claude Code に声が届かない。それを防ぐのが、この2つのアプリ。
-
-| アプリ | 役目 |
-|---|---|
-| [NetKeeper](https://github.com/dai10512/net-keeper) | ネットにつなぎ続ける。どこにもつながっていなければ、iPhone のテザリングにつなぎ直す |
-| [WakeKeeper](https://github.com/dai10512/wake-keeper) | 眠らせない。フタを閉じても起こしておき、熱・電池が危ないときだけ自分で切る |
+[NetKeeper](https://github.com/dai10512/net-keeper) と一緒に使うと、カバンに入れた Mac に、声で仕事を頼める。
+声で話す相手は iPhone の Claude Duet、手を動かすのは Mac の Claude Code。**WakeKeeper が Mac を眠らせず、NetKeeper がネットにつなぎ続ける。**
 
 <img src="docs/manga.png" width="860" alt="4コマの漫画。1：家で、Mac をつけたままカバンに入れる。WakeKeeper が、フタを閉じても眠らせない。2：歩きながら、iPhone の Claude Duet に「さっきの続き、進めておいて」と話す。カバンの中の Mac で Claude Code が動く。3：車で、車の画面の Claude Duet に「次は、テストもお願い」と声をかける。Mac は助手席のカバンの中で作業中。4：帰ってきて Mac を開くと、仕事が進んでいる。外ではずっと、NetKeeper が iPhone のテザリングにつないでいた">
 
-### Claude Duet と Claude Code のつなぎ方
+しくみの図・iPhone と Mac の設定・つなぎ方は、NetKeeper の README にまとめてある。
 
-1. Mac で NetKeeper と WakeKeeper を動かしておく
-2. Mac の作業したいフォルダで `claude remote-control` を打ち、開いたままにする（[Remote Control の公式の説明](https://code.claude.com/docs/en/remote-control)）
-3. iPhone の Claude に、Mac の Claude Code と同じアカウントでログインする
-4. Claude Duet に「Mac の Claude Code に、さっきの続きを頼んで」のように話す
+- [しくみ](https://github.com/dai10512/net-keeper#2つで1セットカバンの-mac-に声で仕事を頼む)
+- [先にやっておく設定](https://github.com/dai10512/net-keeper#先にやっておく設定)（iPhone・CarPlay・Mac）
+- [Claude Duet と Claude Code のつなぎ方](https://github.com/dai10512/net-keeper#claude-duet-と-claude-code-のつなぎ方)
+- [場所ごとのつながり方](https://github.com/dai10512/net-keeper#場所ごとのつながり方)（家・持ち歩き・車）
 
-- これは作者の使い方。Duet から Claude Code に頼む手順は、公式の説明にはまだ見当たらない（2026-12-29 時点）。うまく渡らないときは、Claude アプリの Code の画面から、同じセッションに直接頼める
-- 手を動かす側は、Codex など、ほかの AI でもよい。Mac が起きてつながっていることが土台になるのは同じ（つなぎ方は、それぞれの説明を見る）
-
-### 場所ごとのつながり方
-
-| 場所 | ネット | Mac への指示 |
-|---|---|---|
-| 🏠 家 | **Wi-Fi**。つながっていれば NetKeeper は何もしない | Claude Duet に話しかける。Claude アプリから Claude Code に直接も頼める |
-| 🎒 カバンで持ち歩き | **テザリング**。iPhone でインターネット共有をオンにすると、自動でつながる | 同じ |
-| 🌳 公園などの出先 | **テザリング**。カバンから出して開いても、つながったまま | 同じ |
-| 🚗 車（CarPlay） | **テザリング**。CarPlay につなぐと iPhone がテザリングをオンにし、NetKeeper が自動でつなぐ | CarPlay から Claude Duet に話しかける |
-
-**車で切れても、自動で戻る。** ワイヤレスの CarPlay は iPhone の Wi-Fi を使うので、つないだ瞬間にテザリングが切れることがある。
-そこで、iPhone のオートメーションがテザリングをオンにし直し、NetKeeper が Mac をつなぎ直す（[iPhone の設定](https://github.com/dai10512/net-keeper#carplay-につないだらテザリングをオン)）。この2つがそろって、車でも使える。
-
-Wi-Fi を使うのは家だけで、外ではいつも自分の iPhone のテザリングを使う。
-移動中は、Mac のフタを閉じたまま、カバンや車の中に置いておける。運転中は、画面を触らず声だけで頼む。
+WakeKeeper だけでも、Mac を眠らせないアプリとして使える。
 
 ## インストール
 
