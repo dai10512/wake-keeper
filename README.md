@@ -13,36 +13,44 @@ Mac を眠らせないための、メニューバーのアプリ。
 
 ## 2つで1セット：カバンの Mac に、声で仕事を頼む
 
-[NetKeeper](https://github.com/dai10512/net-keeper) が**ネットにつなぎ続け**、[WakeKeeper](https://github.com/dai10512/wake-keeper) が**眠らせない**。
-この2つがそろうと、Mac は家でも、公園でも、カバンの中でも、車の中でも、起きたままネットにつながっている。
+**声で話す相手は Claude Duet、手を動かすのは Mac の Claude Code。この2つをつなぐと、歩きながらでも運転しながらでも、開発が進む。**
 
-だから、歩きながらでも運転しながらでも、iPhone の Claude（Duet）に**声で頼むだけ**で、カバンの中の Mac で Claude Code が開発を進めてくれる。Mac を開くのは、できたものを見るときだけでいい。
+```mermaid
+flowchart LR
+    Y(["🗣️ あなた<br>歩きながら・運転しながら"]) == "声で頼む" ==> D["📱 Claude Duet<br>iPhone・CarPlay<br>話を聞いて、仕事を渡す"]
+    D == "仕事を渡す" ==> C["💻 Claude Code<br>カバンの中の Mac<br>コードを書く・テストする"]
+    C -. "できたことを声で聞く" .-> D
+    NK["NetKeeper<br>ネットにつなぎ続ける"] --> C
+    WK["WakeKeeper<br>眠らせない"] --> C
+```
 
-<img src="docs/manga.png" width="860" alt="6コマの漫画。1：家の Wi-Fi で、Mac のフタを閉じて出かける。WakeKeeper が眠らせない。2：カバンを背負って歩きながら、声で続きを頼む。NetKeeper が iPhone のテザリングにつなぐ。3：公園のベンチで Mac を開くと、テザリングのまま、もうできている。4：車では CarPlay から、声だけで次を頼む。5：そのころカバンの中で、Claude Code が作業している。熱や電池が危ないときは自分で切る。6：帰宅して、家の Wi-Fi に戻る">
-
-### しくみ
-
-NetKeeper と WakeKeeper を両方入れておくと、Mac がどこにあっても「ネットにつながって、起きている」状態を保てる。カバンや車の中に入れたままの Mac に、iPhone から Claude（Duet）や Claude Code の Remote Control で話しかけて、作業させられる。
+ただし、Mac が眠ったり、ネットが切れたりすると、Claude Code に声が届かない。それを防ぐのが、この2つのアプリ。
 
 | アプリ | 役目 |
 |---|---|
 | [NetKeeper](https://github.com/dai10512/net-keeper) | ネットにつなぎ続ける。どこにもつながっていなければ、iPhone のテザリングにつなぎ直す |
 | [WakeKeeper](https://github.com/dai10512/wake-keeper) | 眠らせない。フタを閉じても起こしておき、熱・電池が危ないときだけ自分で切る |
 
-```mermaid
-flowchart LR
-    P["iPhone<br>Claude（Duet）・Claude アプリ"] -- "テザリング<br>（持ち歩き・車）" --> M["カバン・車の中の Mac<br>Claude Code（Remote Control）"]
-    P -- "話しかける・指示を出す" --> M
-    NK["NetKeeper<br>つなぎ続ける"] -.-> M
-    WK["WakeKeeper<br>眠らせない"] -.-> M
-```
+<img src="docs/manga.png" width="860" alt="4コマの漫画。1：家で、Mac をつけたままカバンに入れる。WakeKeeper が、フタを閉じても眠らせない。2：歩きながら、iPhone の Claude Duet に「さっきの続き、進めておいて」と話す。カバンの中の Mac で Claude Code が動く。3：車で、車の画面の Claude Duet に「次は、テストもお願い」と声をかける。Mac は助手席のカバンの中で作業中。4：帰ってきて Mac を開くと、仕事が進んでいる。外ではずっと、NetKeeper が iPhone のテザリングにつないでいた">
+
+### Claude Duet と Claude Code のつなぎ方
+
+1. Mac で NetKeeper と WakeKeeper を動かしておく
+2. Mac の作業したいフォルダで `claude remote-control` を打ち、開いたままにする（[Remote Control の公式の説明](https://code.claude.com/docs/en/remote-control)）
+3. iPhone の Claude に、Mac の Claude Code と同じアカウントでログインする
+4. Claude Duet に「Mac の Claude Code に、さっきの続きを頼んで」のように話す
+
+- これは作者の使い方。Duet から Claude Code に頼む手順は、公式の説明にはまだ見当たらない（2026-12-29 時点）。うまく渡らないときは、Claude アプリの Code の画面から、同じセッションに直接頼める
+- 手を動かす側は、Codex など、ほかの AI でもよい。Mac が起きてつながっていることが土台になるのは同じ（つなぎ方は、それぞれの説明を見る）
+
+### 場所ごとのつながり方
 
 | 場所 | ネット | Mac への指示 |
 |---|---|---|
-| 🏠 家 | **Wi-Fi**。つながっていれば NetKeeper は何もしない | Claude（Duet）に話しかける。Claude アプリから Claude Code にも頼める |
+| 🏠 家 | **Wi-Fi**。つながっていれば NetKeeper は何もしない | Claude Duet に話しかける。Claude アプリから Claude Code に直接も頼める |
 | 🎒 カバンで持ち歩き | **テザリング**。iPhone でインターネット共有をオンにすると、自動でつながる | 同じ |
 | 🌳 公園などの出先 | **テザリング**。カバンから出して開いても、つながったまま | 同じ |
-| 🚗 車（CarPlay） | **テザリング**。CarPlay につなぐと iPhone がテザリングをオンにし、NetKeeper が自動でつなぐ | CarPlay から Claude（Duet）に話しかける |
+| 🚗 車（CarPlay） | **テザリング**。CarPlay につなぐと iPhone がテザリングをオンにし、NetKeeper が自動でつなぐ | CarPlay から Claude Duet に話しかける |
 
 **車で切れても、自動で戻る。** ワイヤレスの CarPlay は iPhone の Wi-Fi を使うので、つないだ瞬間にテザリングが切れることがある。
 そこで、iPhone のオートメーションがテザリングをオンにし直し、NetKeeper が Mac をつなぎ直す（[iPhone の設定](https://github.com/dai10512/net-keeper#carplay-につないだらテザリングをオン)）。この2つがそろって、車でも使える。
